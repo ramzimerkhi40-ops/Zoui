@@ -3,68 +3,125 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ساعي زوي - خريطة حقيقية</title>
+<title>ساعي زوي</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;font-family:Tahoma,sans-serif;background:#1d2b36;color:#fff;text-align:center}
 #top{padding:8px;font-weight:bold}
-#map{flex:1;min-height:0;touch-action:none}
-button{font:inherit;font-weight:bold;border:0;border-radius:10px;padding:10px;margin:4px;background:#ffd23f;color:#1d2b36}
+#wrap{flex:1;min-height:0;position:relative}
+#map{height:100%;touch-action:none}
+#night{position:absolute;inset:0;z-index:700;pointer-events:none;display:none;background:radial-gradient(circle,#0000 70px,#000a20ee 210px)}
+#arrow{position:absolute;left:50%;top:50%;z-index:800;font-size:34px;color:#ff3b30;pointer-events:none;display:none;text-shadow:0 0 4px #fff}
+button,select{font:inherit;font-weight:bold;border:0;border-radius:10px;padding:9px;margin:4px;background:#ffd23f;color:#1d2b36}
+#opts{position:absolute;inset:0;z-index:1100;background:#1d2b36f2;overflow:auto;padding:16px}
+#opts[hidden]{display:none}
+label{display:block;margin:8px}
 .i{font-size:26px;text-align:center;line-height:30px}
 </style>
 </head>
 <body>
-<div id="top">ساعي زوي 📦</div>
-<div id="map"></div>
-<div><button id="play">▶️ العب</button><button id="edit">📍 أضف المعالم</button><button id="copy">📋 انسخ القائمة</button></div>
+<div id="top">جاري تحميل الطرق…</div>
+<div id="wrap">
+<div id="map"></div><div id="night"></div><div id="arrow">➤</div>
+<div id="opts" hidden>
+<h2>⚙️ الخيارات</h2>
+<label>الصعوبة <select id="level"><option value="easy">سهل</option><option value="mid">متوسط</option><option value="hard">صعب</option></select></label>
+<label>المركبة <select id="ride"><option>🚗</option><option>🚕</option><option>🚚</option><option>🚓</option><option>🛵</option></select></label>
+<label>الوقت <select id="timer"><option value="on">سباق مع الوقت</option><option value="off">تجول حر</option></select></label>
+<label>الخريطة <select id="tiles"><option value="sat">أقمار صناعية</option><option value="street">شوارع</option></select></label>
+<label><input type="checkbox" id="sound" checked> الأصوات</label>
+<label><input type="checkbox" id="help" checked> سهم يدل على الوجهة</label>
+<label><input type="checkbox" id="names"> أسماء المعالم أثناء اللعب</label>
+<label><input type="checkbox" id="dark"> وضع الليل</label>
+<button id="edit">📍 أضف المعالم</button><button id="copy">📋 انسخ القائمة</button><button id="close">✅ تم</button>
+</div>
+</div>
+<div><button id="play">▶️ العب</button><button id="gear">⚙️ الخيارات</button></div>
 <script>
-// بعد تحديد المعالم ألصق القائمة هنا لتظهر لكل الزوار
+// ألصق قائمة معالمك هنا لتظهر لكل الزوار
 const PLACES=[];
 const $=id=>document.getElementById(id),CENTER=[35.29806,7.35306];
-let places=PLACES.slice();
-try{const s=JSON.parse(localStorage.getItem("zplaces"));if(s&&s.length>places.length)places=s}catch(e){}
-const map=L.map("map",{zoomControl:true}).setView(CENTER,15);
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,maxNativeZoom:17,attribution:"Imagery © Esri, Maxar, Earthstar Geographics"}).addTo(map);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const mine=load("zplaces",[]),places=PLACES.slice(),opt=load("zopt",{});
+mine.forEach(p=>{if(!places.some(q=>q[0]===p[0]))places.push(p)});
+const map=L.map("map").setView(CENTER,15);
+const layers={sat:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,maxNativeZoom:17,attribution:"Imagery © Esri, Maxar · Roads © OpenStreetMap"}),
+street:L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"})};
+const ids=["level","ride","timer","tiles","sound","help","names","dark"];
+function apply(){ids.forEach(k=>{const el=$(k);opt[k]=el.type=="checkbox"?el.checked:el.value});save("zopt",opt);
+Object.values(layers).forEach(l=>l.remove());layers[opt.tiles].addTo(map)}
+ids.forEach(k=>{const el=$(k);if(k in opt){el.type=="checkbox"?el.checked=opt[k]:el.value=opt[k]}el.onchange=apply});apply();
 const icon=e=>L.divIcon({className:"i",html:e,iconSize:[30,30]});
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const marks=L.layerGroup().addTo(map),game=L.layerGroup().addTo(map);
-function add(p){L.marker([p[1],p[2]],{icon:icon("📍")}).bindTooltip(document.createTextNode(p[0]).textContent.replace(/</g,"&lt;"),{permanent:true,direction:"bottom"}).addTo(marks)}
-places.forEach(add);
-if(places.length<3){
-  const q=`[out:json][timeout:25];nwr(around:2500,${CENTER})[name][~"^(amenity|leisure|shop)$"~"."];out center 25;`;
-  fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q)).then(r=>r.json()).then(d=>{
-    d.elements.forEach(el=>{const c=el.center||el,n=el.tags["name:ar"]||el.tags.name;
-      if(places.some(p=>p[0]===n))return;const p=[n,c.lat,c.lon];places.push(p);add(p)});
-    document.getElementById("top").textContent="المعالم المحمّلة: "+places.length+" (© OpenStreetMap)";
-  }).catch(()=>{document.getElementById("top").textContent="تعذر تحميل المعالم، أضفها يدوياً 📍"});
-}
-let editing=false,on=false,car,me,target,sheep=[],time,score,dir=null,last,hurt=0;
-$("edit").onclick=()=>{if(on)return;editing=!editing;$("edit").textContent=editing?"✅ انتهيت":"📍 أضف المعالم";$("top").textContent=editing?"قرّب الخريطة واضغط على مكان المعلم":"ساعي زوي 📦"};
-map.on("click",e=>{if(!editing)return;const n=prompt("اسم المكان؟");if(!n)return;const p=[n,+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)];places.push(p);add(p);try{localStorage.setItem("zplaces",JSON.stringify(places))}catch(x){}});
-$("copy").onclick=async()=>{const t=JSON.stringify(places);try{await navigator.clipboard.writeText(t);$("top").textContent="تم النسخ ✅"}catch(e){prompt("انسخ القائمة",t)}};
-const meters=(a,b)=>map.distance(a,b);
-const move=(p,x,y)=>L.latLng(p.lat+y/111320,p.lng+x/(111320*Math.cos(p.lat*Math.PI/180)));
-function next(){let n;do n=places[Math.random()*places.length|0];while(target&&n===target);target=n;
-const to=L.latLng(n[1],n[2]);time+=Math.round(meters(car,to)/60)+8;
-game.clearLayers();me=L.marker(car,{icon:icon("🚗"),zIndexOffset:900}).addTo(game);
-L.circle(to,{radius:35,color:"#ff3b30"}).addTo(game);
-sheep=Array.from({length:6},()=>{const k=.2+Math.random()*.6,at=L.latLng(car.lat+(to.lat-car.lat)*k,car.lng+(to.lng-car.lng)*k);return L.marker(move(at,Math.random()*80-40,Math.random()*80-40),{icon:icon("🐑")}).addTo(game)})}
-$("play").onclick=()=>{if(places.length<3){$("top").textContent="أضف 3 معالم على الأقل أولاً 📍";return}
-if(editing)$("edit").onclick();on=true;score=0;time=0;target=null;dir=null;car=L.latLng(places[0][1],places[0][2]);map.dragging.disable();map.setView(car,17,{animate:false});next();last=performance.now();requestAnimationFrame(loop)};
-function end(){on=false;map.dragging.enable();$("top").textContent="انتهى الوقت! نقاطك: "+score}
-function loop(now){if(!on)return;const d=Math.min(.1,(now-last)/1000);last=now;time-=d;hurt-=d;if(time<=0)return end();
-if(dir){const v=(hurt>0?20:70)*d;car=move(car,Math.cos(dir)*v,-Math.sin(dir)*v);me.setLatLng(car);map.setView(car,map.getZoom(),{animate:false})}
-if(hurt<=0&&sheep.some(s=>meters(car,s.getLatLng())<15)){hurt=1.5;time-=3}
-$("top").textContent=`📦 ${target[0]} — ${Math.round(meters(car,[target[1],target[2]]))} م | ⏱️ ${Math.ceil(time)} | ⭐ ${score}`;
-if(meters(car,[target[1],target[2]])<35){score+=100+Math.round(time);time=Math.min(time,10);next()}
+function showMarks(){marks.clearLayers();places.forEach(p=>L.marker([p[1],p[2]],{icon:icon("📍")}).bindTooltip(esc(p[0]),{permanent:on&&opt.names}).addTo(marks))}
+let on=false,editing=false,car,me,target,flag,sheep=[],time,score,streak,dir=null,hurt=0,last,ac;
+let N=[],E=[],pos;
+function beep(...f){if(!opt.sound)return;try{ac=ac||new AudioContext();ac.resume();f.forEach((n,i)=>{const o=ac.createOscillator(),v=ac.createGain(),s=ac.currentTime+i*.11;o.frequency.value=n;v.gain.setValueAtTime(.2,s);v.gain.exponentialRampToValueAtTime(.001,s+.18);o.connect(v).connect(ac.destination);o.start(s);o.stop(s+.2)})}catch(e){}}
+const query=async q=>(await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent("[out:json][timeout:25];"+q))).json();
+// شبكة الطرق: نقاط N ووصلات E
+function build(ways){const key=new Map(),n=[],e=[];
+const id=p=>{const k=p.lat+","+p.lon;if(!key.has(k)){key.set(k,n.length);n.push(L.latLng(p.lat,p.lon));e.push([])}return key.get(k)};
+ways.forEach(w=>(w.geometry||[]).forEach((p,i)=>{if(!i)return;const a=id(w.geometry[i-1]),b=id(p);if(a!=b){e[a].push(b);e[b].push(a)}}));
+const seen=new Set();let big=[];
+n.forEach((_,s)=>{if(seen.has(s))return;const c=[s];seen.add(s);for(let i=0;i<c.length;i++)e[c[i]].forEach(x=>{if(!seen.has(x)){seen.add(x);c.push(x)}});if(c.length>big.length)big=c});
+const nu=new Map(big.map((o,i)=>[o,i]));N=big.map(o=>n[o]);E=big.map(o=>e[o].map(x=>nu.get(x)))}
+async function init(){try{let w=load("zroads",null);if(!w){w=(await query(`way(around:3000,${CENTER})[highway~"^(primary|secondary|tertiary|unclassified|residential|service|living_street|trunk)"];out geom;`)).elements.map(x=>({geometry:x.geometry}));if(w.length)save("zroads",w)}
+build(w);if(!N.length)throw 0;$("top").textContent="الطرق جاهزة، اضغط العب 🚗"}catch(e){$("top").textContent="تعذر تحميل الطرق، حدّث الصفحة"}
+try{if(places.length<3){(await query(`nwr(around:2500,${CENTER})[name][~"^(amenity|leisure|shop)$"~"."];out center 25;`)).elements.forEach(x=>{const c=x.center||x,name=x.tags["name:ar"]||x.tags.name;if(!places.some(p=>p[0]===name))places.push([name,c.lat,c.lon])})}}catch(e){}
+showMarks()}
+const near=ll=>{let b=0,m=1e9;N.forEach((p,i)=>{const d=map.distance(p,ll);if(d<m){m=d;b=i}});return b};
+function vec(a,b){const x=(N[b].lng-N[a].lng)*.816,y=N[a].lat-N[b].lat,l=Math.hypot(x,y)||1;return[x/l,y/l]}
+const dot=(a,b)=>{const v=vec(a,b);return v[0]*Math.cos(dir)+v[1]*Math.sin(dir)};
+const where=()=>{const a=N[pos.a],b=N[pos.b],l=map.distance(a,b)||1,k=Math.min(1,pos.t/l);return L.latLng(a.lat+(b.lat-a.lat)*k,a.lng+(b.lng-a.lng)*k)};
+function drive(step){for(let i=0;i<8&&step>0;i++){let len=map.distance(N[pos.a],N[pos.b]);
+if(dot(pos.a,pos.b)<-.3){[pos.a,pos.b]=[pos.b,pos.a];pos.t=len-pos.t}
+const f=dot(pos.a,pos.b);
+if(f<.3){if(pos.t<15){[pos.a,pos.b]=[pos.b,pos.a];pos.t=len}else if(len-pos.t<15)pos.t=len;else if(f<0)return}
+if(pos.t+step<len){if(f>0)pos.t+=step;return}
+step-=len-pos.t;pos.t=len;
+const best=E[pos.b].reduce((m,c)=>m===null||dot(pos.b,c)>dot(pos.b,m)?c:m,null);
+if(best===null||dot(pos.b,best)<.2)return;pos={a:pos.b,b:best,t:0}}}
+const rules={easy:{sheep:2,pace:40,speed:80},mid:{sheep:6,pace:60,speed:70},hard:{sheep:14,pace:75,speed:65}};
+function next(){const far=places.filter(p=>p!==target&&map.distance(car,[p[1],p[2]])>150);
+const list=far.length?far:places.filter(p=>p!==target);target=list[Math.random()*list.length|0];
+flag=N[near([target[1],target[2]])];const r=rules[opt.level];
+time+=Math.round(map.distance(car,flag)*1.5/r.pace)+10;
+game.clearLayers();L.circle(flag,{radius:25,color:"#ff3b30"}).addTo(game);
+L.marker(flag,{icon:icon("🏁")}).addTo(game);
+me=L.marker(car,{icon:icon(`<div id="car">${opt.ride}</div>`),zIndexOffset:900}).addTo(game);
+sheep=Array.from({length:r.sheep},()=>{let p;do p=N[Math.random()*N.length|0];while(map.distance(p,car)<80||map.distance(p,flag)>600&&Math.random()<.9);return L.marker(p,{icon:icon("🐑")}).addTo(game)})}
+function stop(msg){on=false;dir=null;map.dragging.enable();game.clearLayers();showMarks();$("night").style.display=$("arrow").style.display="none";$("play").textContent="▶️ العب";$("top").textContent=msg}
+$("play").onclick=()=>{if(on)return stop("النقاط: "+score);
+if(!N.length||places.length<3){$("top").textContent=!N.length?"انتظر تحميل الطرق…":"أضف 3 معالم على الأقل من الخيارات";return}
+editing=false;on=true;score=streak=time=0;target=null;dir=null;
+const s=near([places[0][1],places[0][2]]);pos={a:s,b:E[s][0],t:0};car=N[s];
+map.dragging.disable();map.setView(car,17,{animate:false});$("night").style.display=opt.dark?"block":"none";$("play").textContent="⏹️ توقف";
+showMarks();next();beep(440,660,880);last=performance.now();requestAnimationFrame(loop)};
+function loop(now){if(!on)return;const d=Math.min(.1,(now-last)/1000),timed=opt.timer=="on";last=now;hurt-=d;if(timed)time-=d;
+if(timed&&time<=0){beep(330,247,165);const best=Math.max(score,load("zbest",0));save("zbest",best);return stop(`انتهى الوقت! نقاطك ${score} — الأفضل ${best}`)}
+if(dir!==null){drive(rules[opt.level].speed*(hurt>0?.3:1)*d);car=where();me.setLatLng(car);map.setView(car,map.getZoom(),{animate:false});
+const c=$("car");if(c)c.style.transform=Math.cos(dir)>0?"scaleX(-1)":""}
+if(hurt<=0&&sheep.some(s=>map.distance(car,s.getLatLng())<12)){hurt=1.5;streak=0;if(timed)time-=3;beep(220,180)}
+const m=map.distance(car,flag),a=$("arrow");
+if(opt.help){const p=map.latLngToContainerPoint(flag),q=map.latLngToContainerPoint(car),g=Math.atan2(p.y-q.y,p.x-q.x);a.style.display="block";a.style.transform=`translate(-50%,-50%) translate(${Math.cos(g)*60}px,${Math.sin(g)*60}px) rotate(${g}rad)`}else a.style.display="none";
+if(m<30){streak++;score+=100+streak*20;time=Math.min(time,15);beep(523,659,784,1047);next()}
+$("top").textContent=`📦 ${target[0]} — ${Math.round(m)} م`+(timed?` | ⏱️ ${Math.ceil(time)}`:"")+` | ⭐ ${score}`;
 requestAnimationFrame(loop)}
-const el=$("map");
-function aim(e){const r=el.getBoundingClientRect();dir=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)}
-let held=false;
+const el=$("map");let held=false;
+const aim=e=>{const r=el.getBoundingClientRect();dir=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)};
 el.addEventListener("pointerdown",e=>{if(on){held=true;aim(e)}},true);
 addEventListener("pointermove",e=>{if(on&&held)aim(e)});
 ["pointerup","pointercancel"].forEach(n=>addEventListener(n,()=>{held=false;dir=null}));
+$("gear").onclick=()=>{if(on)stop("النقاط: "+score);$("opts").hidden=false};
+$("close").onclick=()=>$("opts").hidden=true;
+$("edit").onclick=()=>{editing=true;$("opts").hidden=true;$("top").textContent="اضغط على مكان المعلم، ثم افتح الخيارات للإنهاء"};
+map.on("click",e=>{if(!editing||on)return;const n=prompt("اسم المكان؟");if(!n)return;const p=[n,+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)];places.push(p);mine.push(p);save("zplaces",mine);showMarks()});
+$("copy").onclick=async()=>{const t=JSON.stringify(places);try{await navigator.clipboard.writeText(t);$("top").textContent="تم النسخ ✅"}catch(e){prompt("انسخ القائمة",t)}};
+init();
 </script>
 </body>
 </html>
