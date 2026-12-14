@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ساعي زوي - خريطة حقيقية</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;font-family:Tahoma,sans-serif;background:#1d2b36;color:#fff;text-align:center}
+#top{padding:8px;font-weight:bold}
+#map{flex:1;min-height:0;touch-action:none}
+button{font:inherit;font-weight:bold;border:0;border-radius:10px;padding:10px;margin:4px;background:#ffd23f;color:#1d2b36}
+.i{font-size:26px;text-align:center;line-height:30px}
+</style>
+</head>
+<body>
+<div id="top">ساعي زوي 📦</div>
+<div id="map"></div>
+<div><button id="play">▶️ العب</button><button id="edit">📍 أضف المعالم</button><button id="copy">📋 انسخ القائمة</button></div>
+<script>
+// بعد تحديد المعالم ألصق القائمة هنا لتظهر لكل الزوار
+const PLACES=[];
+const $=id=>document.getElementById(id),CENTER=[35.29806,7.35306];
+let places=PLACES.slice();
+try{const s=JSON.parse(localStorage.getItem("zplaces"));if(s&&s.length>places.length)places=s}catch(e){}
+const map=L.map("map",{zoomControl:true}).setView(CENTER,15);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,maxNativeZoom:17,attribution:"Imagery © Esri, Maxar, Earthstar Geographics"}).addTo(map);
+const icon=e=>L.divIcon({className:"i",html:e,iconSize:[30,30]});
+const marks=L.layerGroup().addTo(map),game=L.layerGroup().addTo(map);
+function add(p){L.marker([p[1],p[2]],{icon:icon("📍")}).bindTooltip(document.createTextNode(p[0]).textContent.replace(/</g,"&lt;"),{permanent:true,direction:"bottom"}).addTo(marks)}
+places.forEach(add);
+if(places.length<3){
+  const q=`[out:json][timeout:25];nwr(around:2500,${CENTER})[name][~"^(amenity|leisure|shop)$"~"."];out center 25;`;
+  fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q)).then(r=>r.json()).then(d=>{
+    d.elements.forEach(el=>{const c=el.center||el,n=el.tags["name:ar"]||el.tags.name;
+      if(places.some(p=>p[0]===n))return;const p=[n,c.lat,c.lon];places.push(p);add(p)});
+    document.getElementById("top").textContent="المعالم المحمّلة: "+places.length+" (© OpenStreetMap)";
+  }).catch(()=>{document.getElementById("top").textContent="تعذر تحميل المعالم، أضفها يدوياً 📍"});
+}
+let editing=false,on=false,car,me,target,sheep=[],time,score,dir=null,last,hurt=0;
+$("edit").onclick=()=>{if(on)return;editing=!editing;$("edit").textContent=editing?"✅ انتهيت":"📍 أضف المعالم";$("top").textContent=editing?"قرّب الخريطة واضغط على مكان المعلم":"ساعي زوي 📦"};
+map.on("click",e=>{if(!editing)return;const n=prompt("اسم المكان؟");if(!n)return;const p=[n,+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)];places.push(p);add(p);try{localStorage.setItem("zplaces",JSON.stringify(places))}catch(x){}});
+$("copy").onclick=async()=>{const t=JSON.stringify(places);try{await navigator.clipboard.writeText(t);$("top").textContent="تم النسخ ✅"}catch(e){prompt("انسخ القائمة",t)}};
+const meters=(a,b)=>map.distance(a,b);
+const move=(p,x,y)=>L.latLng(p.lat+y/111320,p.lng+x/(111320*Math.cos(p.lat*Math.PI/180)));
+function next(){let n;do n=places[Math.random()*places.length|0];while(target&&n===target);target=n;
+const to=L.latLng(n[1],n[2]);time+=Math.round(meters(car,to)/60)+8;
+game.clearLayers();me=L.marker(car,{icon:icon("🚗"),zIndexOffset:900}).addTo(game);
+L.circle(to,{radius:35,color:"#ff3b30"}).addTo(game);
+sheep=Array.from({length:6},()=>{const k=.2+Math.random()*.6,at=L.latLng(car.lat+(to.lat-car.lat)*k,car.lng+(to.lng-car.lng)*k);return L.marker(move(at,Math.random()*80-40,Math.random()*80-40),{icon:icon("🐑")}).addTo(game)})}
+$("play").onclick=()=>{if(places.length<3){$("top").textContent="أضف 3 معالم على الأقل أولاً 📍";return}
+if(editing)$("edit").onclick();on=true;score=0;time=0;target=null;dir=null;car=L.latLng(places[0][1],places[0][2]);map.dragging.disable();map.setView(car,17,{animate:false});next();last=performance.now();requestAnimationFrame(loop)};
+function end(){on=false;map.dragging.enable();$("top").textContent="انتهى الوقت! نقاطك: "+score}
+function loop(now){if(!on)return;const d=Math.min(.1,(now-last)/1000);last=now;time-=d;hurt-=d;if(time<=0)return end();
+if(dir){const v=(hurt>0?20:70)*d;car=move(car,Math.cos(dir)*v,-Math.sin(dir)*v);me.setLatLng(car);map.setView(car,map.getZoom(),{animate:false})}
+if(hurt<=0&&sheep.some(s=>meters(car,s.getLatLng())<15)){hurt=1.5;time-=3}
+$("top").textContent=`📦 ${target[0]} — ${Math.round(meters(car,[target[1],target[2]]))} م | ⏱️ ${Math.ceil(time)} | ⭐ ${score}`;
+if(meters(car,[target[1],target[2]])<35){score+=100+Math.round(time);time=Math.min(time,10);next()}
+requestAnimationFrame(loop)}
+const el=$("map");
+function aim(e){const r=el.getBoundingClientRect();dir=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)}
+let held=false;
+el.addEventListener("pointerdown",e=>{if(on){held=true;aim(e)}},true);
+addEventListener("pointermove",e=>{if(on&&held)aim(e)});
+["pointerup","pointercancel"].forEach(n=>addEventListener(n,()=>{held=false;dir=null}));
+</script>
+</body>
+</html>
