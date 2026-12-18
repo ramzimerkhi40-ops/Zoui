@@ -2707,7 +2707,7 @@ function zHospSync(){try{const p=places.find(q=>q&&/(مستشف[ىي]|مشف[ى�
    else r.append(btn(ZG.vs===n?"إزالة":"ارتداء",()=>{zWear(ZG.vs===n?0:n);setTimeout(again,800)},";padding:5px 10px"));b.append(r)});
   {const r=mk("div",ROW),k1=ZG.g>=DOGP,k2=bal()>=DOGP;r.append(mk("span","font-size:24px;width:34px;text-align:center","🐕"),mk("span","flex:1;font-size:13px","الكلب الحارس · يتطلب 💎 "+DOGP+(k1?" ✅":" ❌")+" و🪙 "+DOGP+(k2?" ✅":" ❌")+" معاً"));
   if(ZG.gi.dog)r.append(mk("span","color:#7dff6e;font-size:13px","✅ تملكه"));else r.append(btn("شراء",()=>{zBuyDog();setTimeout(again,800)},";padding:5px 10px"));b.append(r)}
-  zUpRow(b,again);try{hRows(b,again)}catch(e){}if(!ZG.T.v)b.append(btn("🎁 جرّب السترة مجاناً (30 دقيقة · مرة واحدة)",()=>{zTrial("v");setTimeout(again,800)},";margin:3px"));
+  zUpRow(b,again);try{hRows(b,again);ptRow(b,again)}catch(e){}if(!ZG.T.v)b.append(btn("🎁 جرّب السترة مجاناً (30 دقيقة · مرة واحدة)",()=>{zTrial("v");setTimeout(again,800)},";margin:3px"));
   if(!ZG.T.d)b.append(btn("🎁 جرّب الكلب مجاناً (30 دقيقة · هجمة واحدة)",()=>{zTrial("d");setTimeout(again,800)},";margin:3px"))}
  function zLeft(){const n=sv(),D=ZG.D,u=(D.a&&n-D.a<864e5?1:0)+(D.b&&n-D.b<864e5?1:0);let w=D.a?Math.max(0,D.a+12e5-n):0;if(u>=2)w=Math.max(w,D.b+864e5-n);return{left:2-u,w:Math.max(w,zCalmLeft())}}
  const zF=ms=>{const s=Math.ceil(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(s%60).padStart(2,"0")};
@@ -2717,6 +2717,7 @@ function zHospSync(){try{const p=places.find(q=>q&&/(مستشف[ىي]|مشف[ى�
  function zCatch(k){const o=others[k],Q=zCLeft();
   if(!zHasDog()){toast("🐕 تحتاج كلباً حارساً أو تجربة مجانية فعّالة");return}
   if(!o||!zCan()||ZG.drag||Q.left<=0||Q.w>0||!(isOn(o.p)||(o.p.ih!==1&&!o.exp))||o.p.hs||o.p.hp===0||map.distance(pos,[o.cx,o.cy])>500){toast("🤚 اقترب (500م) من لاعب متصل وانتظر انتهاء المهلة");return}
+  if(zTerrorGuard(k,()=>zCatch(k)))return;
   const u={},C=ZG.C;u["dcat/"+id+"/c0"]=TS();for(let i=1;i<5;i++)u["dcat/"+id+"/c"+i]=C["c"+(i-1)]||null;
   u["catches/"+k+"/"+id]={f:id,n:String(prof.n).slice(0,20),t:TS()};
   db.ref().update(u).then(()=>{atk={p:[o.cx,o.cy],u:Date.now()+1600};ZG.drag={k,tS:sv(),n:String(o.p.n||"لاعب").slice(0,14),fx:sv()};setFx("🤚⛓️");zDragHud();toast("🤚 كلبك أمسك "+String(o.p.n||"لاعب").slice(0,14)+" — جرّه دقيقة!")}).catch(()=>toast("رفض الخادم الإمساك (قيود الوقت)"))}
@@ -2728,6 +2729,7 @@ function zHospSync(){try{const p=places.find(q=>q&&/(مستشف[ىي]|مشف[ى�
  function zAttack(k,force){const o=others[k],Q=zLeft();
   if(!zHasDog()){toast("🐕 تحتاج كلباً حارساً أو تجربة مجانية فعّالة");return}
   if(!o||!zCan()||Q.left<=0||Q.w>0||!(isOn(o.p)||(o.p.ih!==1&&!o.exp))||o.p.hs||o.p.hp===0||(!force&&map.distance(pos,[o.cx,o.cy])>60)){toast("🐕 اقترب من لاعب متصل (60م) وانتظر انتهاء المهلة");return}
+  if(zTerrorGuard(k,()=>zAttack(k,force)))return;
   const dm=DMGL[ZG.lv]||DMG,u={};lastAtkTo[k]=Date.now();u["dogs/"+id+"/a"]=TS();u["dogs/"+id+"/b"]=ZG.D.a||null;u["dogs/"+id+"/h"]=k;
   u["hits/"+k+"/"+id]={f:id,n:String(prof.n).slice(0,20),t:TS(),d:dm};if(!ZG.gi.dog)u["trial/"+id+"/da"]=1;
   db.ref().update(u).then(()=>{atk={p:[o.cx,o.cy],u:Date.now()+1600};zBark();zBarkFx("me");toast("🐕 كلبك هاجم "+String(o.p.n||"لاعب").slice(0,14)+"! (ضرر "+dm+")")}).catch(()=>{delete lastAtkTo[k];toast("رفض الخادم الهجوم (قيود الوقت أو الضرر)")})}
@@ -3327,6 +3329,43 @@ function zcPanel(msg,ok,keep){
    d.ref().update(u).then(()=>d.ref("sres/"+vi).set({s:me,sn:String(nick).slice(0,20),a:String(v.a||""),t:TS()})).then(()=>toast("🛡️ تدخّلت وأنقذت "+String(v.vn||"لاعباً").slice(0,14))).catch(()=>{})});
   d.ref("sav/"+me).on("child_added",s=>{const v=s.val();s.ref.remove().catch(()=>{});if(v&&sv()-(+v.t||0)<2e4)hSaviorIn(String(v.sn||"المنقذ").slice(0,20))})}
  setInterval(()=>{try{if(db&&id&&started&&ready&&HI!==id){HI=id;hAttach()}}catch(e){}},1500);
+ /* ===== 🐾 مرعب الكلاب: يُخيف كلاب المستوى 1 فتهرب إلى بيت صاحبها 5 دقائق · 3 مرات يومياً (Firebase: pt / terror / tlock / tnote) ===== */
+ const PT_PRICE=799,PT_FLEE=5*60*1000,PT_DAILY=3;let PT={},PTL=0,PTI=null,__ptSkip=null;
+ const ptDay=()=>Math.floor((sv()+3600000)/86400000); /* يوم بتوقيت الجزائر */
+ const ptLocal=u=>{try{return +localStorage.getItem("zoui_dog_lock_"+u)||0}catch(e){return 0}};
+ const ZouiPackTerror=window.ZouiPackTerror={
+  canCombatWithDog(ownerUid){const u=Math.max(ptLocal(ownerUid),ownerUid===id?PTL:0),n=sv();return{allowed:n>=u,remainingMs:Math.max(0,u-n)}},
+  /* يُستدعى عند اصطدام كلب مالكه ownerUid بمرعب الكلاب */
+  fleeNow({terrorUid,terrorName,ownerUid}){const until=sv()+PT_FLEE;
+   try{localStorage.setItem("zoui_dog_lock_"+ownerUid,String(until))}catch(e){}
+   PTL=until;try{db.ref("tlock/"+ownerUid).set(until).catch(()=>{})}catch(e){}
+   try{db.ref("tnote/"+terrorUid+"/"+ownerUid).set({n:String(nick).slice(0,20),t:TS()}).catch(()=>{})}catch(e){}
+   try{setFx("🐕💨")}catch(e){}
+   hWin({img:zImg("pack_terror.jpg"),fb:"🐾",col:"#8a2be2",snd:"m",t1:"🐾 هروب اضطراري للكلب",nm:String(terrorName||"مرعب الكلاب").slice(0,20),t2:"كلبك هرب إلى بيتك! ممنوع من القتال 5 دقائق",ms:6000})}};
+ /* حارس يُستدعى قبل هجوم/إمساك الكلب: يرجع true إن اعترضه */
+ function zTerrorGuard(k,redo){
+  try{
+   if(__ptSkip===k){__ptSkip=null;return false}
+   const lk=ZouiPackTerror.canCombatWithDog(id);
+   if(!lk.allowed){toast("🐾 كلبك هارب في البيت · يعود بعد "+zF(lk.remainingMs));return true}
+   const t=PT[k];if(k===id||!(t&&t.l>=1)||ZG.lv!==1||!db)return false;
+   const day=ptDay(),o=others[k],nm=String((o&&o.p&&o.p.n)||"مرعب الكلاب").slice(0,14);
+   db.ref("terror/"+k).transaction(c=>{c=(c&&c.d===day)?c:{d:day,n:0};if(c.n>=PT_DAILY)return;c.n++;c.t=TS();return c},(e,ok)=>{
+    if(!e&&ok)ZouiPackTerror.fleeNow({terrorUid:k,terrorName:nm,ownerUid:id});
+    else{__ptSkip=k;try{redo()}catch(x){__ptSkip=null}}},false);
+   return true}catch(e){return false}}
+ /* شراء الشخصية من المتجر بالجواهر */
+ function ptRow(b,again){const r=mk("div",ROW),l=(PT[id]||{}).l|0;
+  r.append(mk("span","font-size:24px;width:34px;text-align:center","🐾"),mk("span","flex:1;font-size:13px","مرعب الكلاب"+(l?" · مفعّل":" · كلاب المستوى 1 تهرب منك 5 دقائق (3 مرات يومياً)")));
+  if(l)r.append(mk("span","color:#7dff6e;font-size:13px","✅ مفعّلة"));
+  else r.append(btn("💎 "+PT_PRICE,()=>{if(ZG.g<PT_PRICE){toast("💎 رصيدك لا يكفي ("+PT_PRICE+")");return}
+   const u={};u["gems/"+id]=ZG.g-PT_PRICE;u["pt/"+id]={l:1,t:TS()};
+   db.ref().update(u).then(()=>{toast("🐾 فُعّلت شخصية مرعب الكلاب!");setTimeout(again,700)}).catch(()=>toast("تعذّر الشراء"))},";padding:5px 10px"));
+  b.append(r)}
+ setInterval(()=>{try{if(db&&id&&started&&ready&&PTI!==id){PTI=id;
+  db.ref("pt").on("value",s=>{PT=s.val()||{}});
+  db.ref("tlock/"+id).on("value",s=>{PTL=+s.val()||0});
+  db.ref("tnote/"+id).on("child_added",s=>{const v=s.val();s.ref.remove().catch(()=>{});if(v&&sv()-(+v.t||0)<2e4){toast("🐾 أخفتَ كلب "+String(v.n||"لاعب").slice(0,14)+" فهرب!");try{setFx("🐾😱")}catch(e){}}})}}catch(e){}},1500);
 
  /* ---------- بوتات: موت وإنعاش ---------- */
  function zBotDie(b){if(b.dead)return;b.dead=1;b.st="dead";b.hp=0;b.mk.setIcon(mkIcon(bFake(b),"bot"));zKill(b.n,nick);const S=mkScene("bot"+b.s,sv(),b.pos.slice(),"bot",b.n);S.b=b}
@@ -3718,5 +3757,52 @@ body.q-low .zvsn{opacity:.8;transform:scale(1)}
 }catch(e){console.error(e)}})();
 </script>
 
+<script>
+/* ===== مؤشرات المعالم خارج الشاشة + حي اللاعب ===== */
+(function(){try{
+ const wrap=document.getElementById("wrap");
+ const NB=["حارة الواد","ديڨول","الڨزارنة 1","الڨزارنة 2","أولاد الحاج"];
+ const norm=s=>String(s||"").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[ڨگ]/g,"ق").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g,"").replace(/^حي/,"");
+ const NBN=NB.map(norm);
+ const nbOf=name=>{const n=norm(name);const i=NBN.findIndex(k=>n.indexOf(k)>=0);return i}; /* -1 = ليس حياً */
+ const ov=document.createElement("div");ov.style.cssText="position:absolute;inset:0;z-index:600;pointer-events:none;overflow:hidden";wrap.append(ov);
+ const ban=document.createElement("div");ban.style.cssText="position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1390;background:#000b;color:#fff;padding:5px 12px;border-radius:12px;font-size:13px;pointer-events:none;white-space:nowrap";ban.hidden=true;wrap.append(ban);
+ const pills=[];
+ function pill(i){if(pills[i])return pills[i];
+  const p=document.createElement("div");p.style.cssText="position:absolute;transform:translate(-50%,-50%);background:#000a;color:#fff;border:1px solid #ffd23f88;border-radius:12px;padding:2px 8px;font-size:11px;white-space:nowrap;display:none;align-items:center;gap:4px";
+  const a=document.createElement("span");a.textContent="➤";a.style.cssText="color:#ffd23f;display:inline-block";
+  const t=document.createElement("span");p.append(a,t);ov.append(p);return pills[i]={p,a,t}}
+ /* نقطة على حافة المستطيل في اتجاه (dx,dy) من المركز */
+ const edge=(w,h,dx,dy,m)=>{const k=Math.min((w/2-m)/Math.max(Math.abs(dx),1e-6),(h/2-m)/Math.max(Math.abs(dy),1e-6));return[w/2+dx*k,h/2+dy*k]};
+ const fmt=d=>d<1000?Math.round(d/10)*10+" م":(d/1000).toFixed(1)+" كم";
+ let lastNb=-2;
+ function upd(){
+  try{
+   if(!started||!pos||typeof places==="undefined"){ban.hidden=true;pills.forEach(x=>x.p.style.display="none");return}
+   /* 1) حي اللاعب: أقرب مركز حي (بشرط أقل من 700 م) */
+   let bi=-1,bd=1e9;
+   places.forEach(q=>{const i=nbOf(q[0]);if(i<0)return;const d=map.distance(pos,[q[1],q[2]]);if(d<bd){bd=d;bi=i}});
+   if(bi>=0&&bd<700){ban.textContent="🏘️ حي "+NB[bi];ban.hidden=false;if(bi!==lastNb){if(lastNb!==-2)toast("🏘️ دخلت حي "+NB[bi]);lastNb=bi}}
+   else{ban.hidden=true;lastNb=bi>=0?-1:-2}
+   /* 2) مؤشرات المعالم خارج الشاشة */
+   if(!opt.names){pills.forEach(x=>x.p.style.display="none");return}
+   const sz=map.getSize(),W=sz.x,H=sz.y,list=[];
+   places.forEach(q=>{const ll=L.latLng(q[1],q[2]),d=map.distance(pos,ll);if(d>3000)return;
+    const pt=map.latLngToContainerPoint(ll);
+    if(pt.x>16&&pt.x<W-16&&pt.y>16&&pt.y<H-16)return;
+    list.push({q,d,dx:pt.x-W/2,dy:pt.y-H/2})});
+   list.sort((a,b)=>a.d-b.d);
+   const top=list.slice(0,6);
+   for(let i=0;i<6;i++){const o=pill(i),it=top[i];
+    if(!it){o.p.style.display="none";continue}
+    const [x,y]=edge(W,H,it.dx,it.dy,46);
+    o.p.style.display="flex";o.p.style.left=x+"px";o.p.style.top=y+"px";
+    o.a.style.transform="rotate("+Math.atan2(it.dy,it.dx)+"rad)";
+    o.t.textContent=(nbOf(it.q[0])>=0?"🏘️ ":"")+String(it.q[0]).slice(0,18)+" · "+fmt(it.d)}
+  }catch(e){}}
+ setInterval(upd,500);
+ window.zNbEdge=edge;window.zNbOf=nbOf;
+}catch(e){console.error(e)}})();
+</script>
 </body>
 </html>
