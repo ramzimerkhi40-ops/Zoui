@@ -3291,8 +3291,8 @@ function zcPanel(msg,ok,keep){
    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:"مدينة زوي"}).catch(()=>{});else{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="zoui.png";a.click();toast("📸 حُفظت اللقطة")}},"image/png")}catch(e){toast("تعذّرت المشاركة")}}
  function hWin(c){try{const o=document.getElementById("hwin");if(o)o.remove();hSnd(c.snd);const w=document.createElement("div");w.id="hwin";w.style.setProperty("--hc",c.col);
   w.innerHTML='<div class="hsm"></div><div class="ht">'+c.t1+'</div><div class="hbx"><img class="hi" alt=""><div class="hf">'+c.fb+'</div></div><div class="hn"></div><div class="hs2">'+c.t2+'</div><div class="hbt"></div>';
-  w.querySelector(".hn").textContent=c.nm;const im=w.querySelector(".hi"),fb=w.querySelector(".hf");im.style.display="none";let tr=0;
-  im.onload=()=>{im.style.display="";fb.style.display="none"};im.onerror=()=>{if(!tr){tr=1;im.src=c.img.replace(IMAGE_FOLDER,"")}};im.src=c.img;
+  w.querySelector(".hn").textContent=c.nm;if(c.card){["ht","hn","hs2"].forEach(x=>{w.querySelector("."+x).style.display="none"});const bx=w.querySelector(".hbx");bx.style.aspectRatio="16/9";bx.style.width="min(94vw,620px)"}const im=w.querySelector(".hi"),fb=w.querySelector(".hf");im.style.display="none";let tr=0;
+  im.onload=()=>{im.style.display="";fb.style.display="none"};let ai=0;im.onerror=()=>{if(c.alt&&ai<c.alt.length){im.src=c.alt[ai++];return}if(!tr){tr=1;im.src=c.img.replace(IMAGE_FOLDER,"")}};im.src=c.img;
   let tm=0;const cl=()=>{clearTimeout(tm);w.remove()};w.querySelector(".hbt").append(btn("متابعة",cl,";padding:8px 18px"),btn("📸 مشاركة",()=>hShare(c,im),";padding:8px 14px"));tm=setTimeout(cl,c.ms||9000);document.body.append(w)}catch(e){}}
  /* ---------- المتجر: تفعيل وترقية الشخصيتين بالجواهر ---------- */
  function hBuy(t,ag){const l=((HR[id]||{})[t]|0)+1;if(l>3)return;const p=HPR[t][l];if(ZG.g<p){toast("💎 رصيدك لا يكفي ("+p+")");return}
@@ -3341,7 +3341,7 @@ function zcPanel(msg,ok,keep){
    PTL=until;try{db.ref("tlock/"+ownerUid).set(until).catch(()=>{})}catch(e){}
    try{db.ref("tnote/"+terrorUid+"/"+ownerUid).set({n:String(nick).slice(0,20),t:TS()}).catch(()=>{})}catch(e){}
    try{setFx("🐕💨")}catch(e){}
-   hWin({img:zImg("pack_terror.jpg"),fb:"🐾",col:"#8a2be2",snd:"m",t1:"🐾 هروب اضطراري للكلب",nm:String(terrorName||"مرعب الكلاب").slice(0,20),t2:"كلبك هرب إلى بيتك! ممنوع من القتال 5 دقائق",ms:6000})}};
+   hWin({card:1,img:zImg("pack_terror.jpg"),alt:[zImg("pack_terror.png"),zImg("file_0000000065c882108126db9254c794c3.png")],fb:"🐾",col:"#8a2be2",snd:"m",t1:"🐾 هروب اضطراري للكلب",nm:String(terrorName||"مرعب الكلاب").slice(0,20),t2:"كلبك هرب إلى بيتك! ممنوع من القتال 5 دقائق",ms:6000})}};
  /* حارس يُستدعى قبل هجوم/إمساك الكلب: يرجع true إن اعترضه */
  function zTerrorGuard(k,redo){
   try{
