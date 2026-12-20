@@ -3297,7 +3297,7 @@ function zcPanel(msg,ok,keep){
   let tm=0;const cl=()=>{clearTimeout(tm);w.remove()};w.querySelector(".hbt").append(btn("متابعة",cl,";padding:8px 18px"),btn("📸 مشاركة",()=>hShare(c,im),";padding:8px 14px"),btn("🔇",()=>{window.__hm=1;try{window.__hg.gain.value=0}catch(e){}}));tm=setTimeout(cl,c.ms||9000);document.body.append(w)}catch(e){}}
  /* ---------- المتجر: تفعيل وترقية الشخصيتين بالجواهر ---------- */
  function hBuy(t,ag){const l=((HR[id]||{})[t]|0)+1;if(l>3)return;const p=HPR[t][l];if(ZG.g<p){toast("💎 رصيدك لا يكفي ("+p+")");return}
-  const u={};u["gems/"+id]=ZG.g-p;u["hero/"+id+"/"+t]=l;db.ref().update(u).then(()=>{toast(l==1?"🎖️ فُعّلت الشخصية!":"⬆️ ترقية إلى المستوى "+l);setTimeout(ag,700)}).catch(()=>toast("تعذّر الشراء"))}
+  const u={};u["gems/"+id]=ZG.g-p;u["hero/"+id+"/"+t]=l;db.ref().update(u).then(()=>{toast(l==1?"🎖️ فُعّلت الشخصية!":(t==="m"||t==="s")?"⬆️ ترقية إلى المستوى "+l:"⬆️ تمت الترقية");setTimeout(ag,700)}).catch(()=>toast("تعذّر الشراء"))}
  function hRows(b,ag){[["m","🩺","طبيب الميدان","ينقذ لاعباً من مستشفى زوي"],["s","🛡️","المنقذ","يتدخّل قبل القتل ويعكسه على المهاجم"],["i","🎭","المُحتال","يترك نسخة وهمية تخدع المهاجم"],["b","🤝","المُفاوض","عند الجرّ والمأزق: رشوة توكن أو تحدٍّ سريع"],["w","🪞","ذو الوجهين","ينسخ مهارة آخر شخصية واجهها مرة واحدة"]].forEach(([t,i,n,d])=>{const h=HR[id]||{},l=h[t]|0,old=t==="m"||t==="s",r=mk("div",ROW);
    r.append(mk("span","font-size:24px;width:34px;text-align:center",i),mk("span","flex:1;font-size:13px",old?(n+" · "+(l?"مستوى "+l+" · تهدئة "+HCD[l]+" س · إنقاذات "+(h[t+"n"]|0):d)):(n+" · "+(l?"مُفعّلة":d))));
    if(l<3)r.append(btn("💎 "+HPR[t][l+1]+(old||!l?"":" · تطوير"),()=>hBuy(t,ag)));else r.append(mk("span","color:#7dff6e;font-size:13px","✅ مكتملة"));b.append(r)})}
