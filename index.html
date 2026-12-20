@@ -33,7 +33,7 @@ label{display:block;margin:8px}
 #bar{padding:2px}
 /* لاعبون */
 .mpi{background:none;border:0}
-.mpw{width:80px;text-align:center}
+.mpw{width:96px;text-align:center}
 .avw{position:relative;width:46px;height:46px;margin:0 auto}
 .av{width:46px;height:46px;border-radius:50%;border:3px solid #fff;box-sizing:border-box;overflow:hidden;background:#345;font-size:24px;line-height:40px;box-shadow:0 2px 6px #000a}
 .av img{width:100%;height:100%;object-fit:cover;display:block}
@@ -44,15 +44,32 @@ label{display:block;margin:8px}
 .av.npc{border-color:#fff;background:#fff3;font-size:26px}
 /* اللاعبون الحقيقيون يظهرون كشخصيات صغيرة متحركة؛ البوتات تبقى دوائر */
 .avw{height:52px}
-.avw{height:66px}
-.walkchar{position:absolute;left:50%;bottom:0;width:44px;height:66px;transform:translateX(-50%)}
-.walkchar .gsh{position:absolute;left:5px;bottom:-1px;width:34px;height:9px;border-radius:50%;background:radial-gradient(ellipse at center,#000b 0,#0000 72%);z-index:0}
+.avw{height:96px}
+.walkchar{position:absolute;left:50%;bottom:0;width:64px;height:96px;transform:translateX(-50%)}
+.walkchar .gsh{position:absolute;left:7px;bottom:-1px;width:50px;height:12px;border-radius:50%;background:radial-gradient(ellipse at center,#000b 0,#0000 72%);z-index:0}
 .walkchar .cw{position:absolute;inset:0;z-index:1;transform-origin:50% 100%;transform:rotate(var(--lean,0deg)) scaleX(var(--fx,1));transition:transform .2s ease-out}
 .walkchar svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .walkchar .cb{z-index:1}.walkchar .walkhead{z-index:2}.walkchar .cf{z-index:3}
 .walkhead{position:absolute;left:8.5px;top:1px;width:27px;height:29px;border-radius:46% 46% 43% 43%;border:1.6px solid #f2d3bb;box-sizing:border-box;overflow:hidden;background:linear-gradient(145deg,#f3c6a2 0%,#d99b73 72%,#a96b4d 100%);text-align:center;font-size:15px;line-height:20px;transform-origin:50% 100%;box-shadow:inset 1px 1px 3px #fff8,inset -2px -3px 5px #61351f55,0 1px 2px #0008}
 .walkhead::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,#fff2,transparent 42%,#0002 100%);box-shadow:inset 0 -5px 6px #00000035,inset 0 0 4px #00000035,inset 0 3px 4px #ffffff28}
 .walkhead img{width:100%;height:100%;object-fit:cover;display:block}
+/* Human 3D-look avatar: larger anatomical proportions, layered lighting and natural face */
+.walkchar.human3d{width:64px;height:96px;filter:drop-shadow(0 3px 2px #0007)}
+.walkchar.human3d .cw{inset:0;transform-origin:50% 92%}
+.walkchar.human3d .cw>svg{width:64px;height:96px}
+.walkchar.human3d .walkhead{left:15px;top:1px;width:34px;height:40px;border:0;border-radius:46% 46% 42% 42%;overflow:visible;background:transparent;box-shadow:none}
+.walkchar.human3d .walkhead:after{display:none}
+.walkchar.human3d .face3d{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 1px 1px #0008)}
+.walkchar.human3d .cf{z-index:4;pointer-events:none}
+.walkchar.human3d .cb{z-index:1}
+.walkchar.human3d .al,.walkchar.human3d .ar,.walkchar.human3d .cl,.walkchar.human3d .cr{transform-box:fill-box;transform-origin:50% 8%}
+.walkchar.human3d .gsh{left:7px;width:50px;height:12px;background:radial-gradient(ellipse at center,#000c 0,#0008 35%,#0000 75%)}
+.walkchar.human3d .zph{position:absolute;left:50%;top:-25px;transform:translateX(-50%);width:28px;height:28px;border:2px solid #ffd23f;border-radius:50%;overflow:hidden;background:#18242d;box-shadow:0 2px 7px #000b;z-index:8}
+.walkchar.human3d .zph img{width:100%;height:100%;object-fit:cover}
+.walkchar.human3d.on .walkhead{filter:drop-shadow(0 0 2px #2ecc40)}
+.walkchar.human3d.off .walkhead{filter:saturate(.65) brightness(.88)}
+.walkchar.human3d .zhp{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);z-index:7}
+
 .walkchar.on .walkhead{border-color:#2ecc40;box-shadow:0 0 6px #2ecc40}
 .walkchar.off .walkhead{border-color:#ff9f1c}
 .walkchar.off .cb,.walkchar.off .cf{filter:saturate(.5) brightness(.92)}
@@ -451,22 +468,62 @@ function zVest(n){const C={1:["#9aa0a6","#5c6166"],2:["#f4c20d","#b8860b"],3:["#
  if(n==3)x+='<path d="M13.4 42.4H30.6V45H13.4Z" fill="#006a4e"/><path d="M18.6 28.4L22 33.4L25.4 28.4" stroke="#fff" fill="none" stroke-width="1"/><text x="22" y="41" font-size="9" font-weight="700" fill="#fff" stroke="#ffd23f" stroke-width=".3" text-anchor="middle" font-family="Arial,sans-serif">7</text>';
  return x}
 function buildChar(p,cls,on){
- const g=p.g===1?1:0,lv=cls=="me"?((window.zouiLevel&&window.zouiLevel())||1):(p.lv||0);
- const o=lv>=FIT_LV?Math.max(0,Math.min(4,p.o|0)):0,k=(p.k>=0&&p.k<=5)?p.k|0:1,u="c"+(++chUid)+"_";
- const a=document.createElement("div");a.className="walkchar"+(on===null?"":on?" on":" off")+(cls=="me"?" mine":"");
+ const g=p.g===1?1:0,lv=cls==="me"?((window.zouiLevel&&window.zouiLevel())||1):(p.lv||0);
+ const outfit=lv>=FIT_LV?Math.max(0,Math.min(4,p.o|0)):0;
+ const skin=SKINS[(p.k>=0&&p.k<=5)?p.k|0:1]||SKINS[1];
+ const hairColor=g?"#241a16":"#211812";
+ const palette=g?[["#263b55","#172536","#f1f3f5"],["#eee8dc","#d3c8b6","#8a5b31"],["#b92331","#7d1723","#e7c43b"],["#655078","#40304d","#d8c6a7"],["#168d88","#0b625e","#e7eeee"]]:[["#254b78","#142d4c","#f2f3f6"],["#e8e2d6","#bdb4a4","#83552f"],["#087c43","#07532e","#f4f4f4"],["#202631","#10151c","#c9cdd3"],["#334e78","#1b2a43","#d4d9df"]];
+ const C=palette[outfit],u="rz3d"+(++chUid),escC=x=>x;
+ const a=document.createElement("div");a.className="walkchar human3d"+(on===null?"":on?" on":" off")+(cls==="me"?" mine":"");
  a.style.setProperty("--dl",(-Math.random()*7).toFixed(2)+"s");
  if(p.v&&on)a.classList.add("talk");
- const [b,f]=charSvgs(g,o,k,u),mk=(x,c)=>`<svg class="${c}" viewBox="0 0 44 66" width="44" height="66" xmlns="http://www.w3.org/2000/svg">${x}</svg>`;
  const cw=document.createElement("div");cw.className="cw";
- cw.innerHTML=mk(b,"cb")+(p.vs>0?mk(zVest(p.vs),"cv"):"");
- const head=document.createElement("div");head.className="walkhead";head.style.background=SKINS[k];
- head.innerHTML='<svg class="zface" viewBox="0 0 24 26" xmlns="http://www.w3.org/2000/svg"><path d="M3.2 11.5Q1.4 9.7 2.1 13.8Q2.6 16.5 4.5 16" fill="#c88762" stroke="#9d6248" stroke-width=".55"/><path d="M20.8 11.5Q22.6 9.7 21.9 13.8Q21.4 16.5 19.5 16" fill="#c88762" stroke="#9d6248" stroke-width=".55"/><path d="M4 10Q4 3 12 2.7Q20 3 20 10L19.2 18Q17 23.2 12 23.2Q7 23.2 4.8 18Z" fill="#e8b48f" stroke="#9d6248" stroke-width=".55"/><path d="M5.1 8.8Q7.2 7.6 9.2 8.7M14.8 8.7Q16.8 7.6 18.9 8.8" fill="none" stroke="#593a2a" stroke-width="1.15" stroke-linecap="round"/><g class="zeo"><ellipse cx="7.4" cy="11.2" rx="1.35" ry="1.65" fill="#fff"/><ellipse cx="16.6" cy="11.2" rx="1.35" ry="1.65" fill="#fff"/><ellipse cx="7.5" cy="11.4" rx=".72" ry="1.1" fill="#38251d"/><ellipse cx="16.5" cy="11.4" rx=".72" ry="1.1" fill="#38251d"/><circle cx="7.8" cy="10.8" r=".32" fill="#fff"/><circle cx="16.8" cy="10.8" r=".32" fill="#fff"/></g><g class="zec"><path d="M5.9 11.5Q7.4 12.6 8.9 11.5M15.1 11.5Q16.6 12.6 18.1 11.5" stroke="#38251d" stroke-width="1.15" fill="none" stroke-linecap="round"/></g><path d="M12 11.6Q10.9 14.2 12 14.7Q12.7 15 13.2 14.5" stroke="#b87959" stroke-width=".7" fill="none" stroke-linecap="round"/><path d="M8.6 17.1Q12 19.6 15.4 17.1" stroke="#843f36" stroke-width="1.05" fill="none" stroke-linecap="round"/><path d="M8.8 17.2Q12 18.5 15.2 17.2" stroke="#fff2" stroke-width=".5" fill="none"/><ellipse cx="5.5" cy="15.5" rx="1.45" ry=".85" fill="#ef8e82" opacity=".22"/><ellipse cx="18.5" cy="15.5" rx="1.45" ry=".85" fill="#ef8e82" opacity=".22"/></svg>';
- cw.append(head);cw.insertAdjacentHTML("beforeend",mk(f,"cf")+'<div class="dust"><i></i><i></i><i></i></div>');
+ const body=document.createElementNS("http://www.w3.org/2000/svg","svg");body.setAttribute("viewBox","0 0 64 96");body.setAttribute("class","cb");body.setAttribute("aria-hidden","true");
+ body.innerHTML=`<defs>
+ <linearGradient id="${u}s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".5"/><stop offset=".38" stop-color="${skin}"/><stop offset="1" stop-color="#583321" stop-opacity=".55"/></linearGradient>
+ <linearGradient id="${u}shirt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${C[0]}"/><stop offset=".48" stop-color="${C[0]}"/><stop offset="1" stop-color="${C[1]}"/></linearGradient>
+ <linearGradient id="${u}pants" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#080d16"/><stop offset=".35" stop-color="#303b4a"/><stop offset=".7" stop-color="#1b2634"/><stop offset="1" stop-color="#080d16"/></linearGradient>
+ <linearGradient id="${u}shoe" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#626a73"/><stop offset=".45" stop-color="#171d25"/><stop offset="1" stop-color="#05080c"/></linearGradient>
+ <radialGradient id="${u}skin"><stop stop-color="#f6d0b1"/><stop offset=".72" stop-color="${skin}"/><stop offset="1" stop-color="#70452f"/></radialGradient>
+ <linearGradient id="${u}neck" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#6e422e"/><stop offset=".4" stop-color="${skin}"/><stop offset="1" stop-color="#70452f"/></linearGradient>
+ </defs>
+ <!-- shoes and trousers: shaped human proportions -->
+ <g class="cl"><path d="M20 65 Q18 73 18 84 L17 89 Q20 92 28 90 L30 84 L31 67Z" fill="url(#${u}pants)" stroke="#090d14" stroke-width="1"/><path d="M18 84 Q23 86 29 84" fill="none" stroke="#8d98a5" stroke-opacity=".3" stroke-width="1.3"/><path d="M16 88 Q20 86 29 89 Q31 92 27 94 L13 94 Q10 92 13 90Z" fill="url(#${u}shoe)" stroke="#05080c" stroke-width="1"/><path d="M14 91 Q21 93 28 91" stroke="#e8edf2" stroke-opacity=".7" stroke-width="1.1" fill="none"/></g>
+ <g class="cr"><path d="M34 66 L44 65 Q46 75 46 84 L49 89 Q45 93 37 90 L35 84Z" fill="url(#${u}pants)" stroke="#090d14" stroke-width="1"/><path d="M36 84 Q41 86 47 84" fill="none" stroke="#8d98a5" stroke-opacity=".3" stroke-width="1.3"/><path d="M37 89 Q44 86 50 90 Q53 93 49 94 L36 94 Q33 92 37 89Z" fill="url(#${u}shoe)" stroke="#05080c" stroke-width="1"/><path d="M36 91 Q43 93 50 91" stroke="#e8edf2" stroke-opacity=".7" stroke-width="1.1" fill="none"/></g>
+ <path d="M27 29 L37 29 L38 40 L26 40Z" fill="url(#${u}neck)" stroke="#6a402d" stroke-width=".8"/>
+ <!-- arms behind torso -->
+ <g class="al"><path d="M20 39 Q15 40 13 47 L8 61 Q7 65 11 67 Q14 67 16 62 L23 49Z" fill="url(#${u}s)" stroke="#6c4734" stroke-width=".8"/><path d="M9 61 Q6 66 10 69 Q14 70 16 65 L14 61Z" fill="url(#${u}s)"/><path d="M13 47 L18 49" stroke="#fff" stroke-opacity=".22" stroke-width="1.4"/></g>
+ <g class="ar"><path d="M43 39 Q49 40 51 47 L56 61 Q57 65 53 67 Q50 67 48 62 L41 49Z" fill="url(#${u}s)" stroke="#6c4734" stroke-width=".8"/><path d="M55 61 Q58 66 54 69 Q50 70 48 65 L50 61Z" fill="url(#${u}s)"/><path d="M51 47 L46 49" stroke="#fff" stroke-opacity=".22" stroke-width="1.4"/></g>
+ <!-- torso with shoulder slope, fabric folds and seams -->
+ <path d="M22 36 Q25 32 29 32 L35 32 Q40 32 43 36 L48 43 L44 49 L43 68 Q32 72 21 68 L20 49 L16 43Z" fill="url(#${u}shirt)" stroke="#101923" stroke-width="1.2"/>
+ <path d="M22 36 Q26 33 29 33 L32 40 L25 43 L19 48 L16 43Z" fill="#fff" opacity=".09"/><path d="M42 36 Q47 39 48 43 L44 49 L39 43Z" fill="#000" opacity=".2"/>
+ <path d="M22 50 Q25 53 24 67 M42 49 Q39 54 41 67" stroke="#fff" stroke-opacity=".14" stroke-width="1.2" fill="none"/><path d="M21 68 Q32 71 43 68" stroke="#000" stroke-opacity=".5" stroke-width="1.2" fill="none"/>
+ <path d="M27 34 L32 41 L37 34" fill="none" stroke="${C[2]}" stroke-width="2.1"/><path d="M31.5 41 L31.5 62" stroke="#fff" stroke-opacity=".22" stroke-width=".8"/>
+ <path d="M24 47 L40 47" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
+ <path d="M25 57 Q32 59 39 57" stroke="#000" stroke-opacity=".12" stroke-width=".8" fill="none"/>`;
+ if(outfit===2&&!g)body.innerHTML+=`<path d="M22 46 L42 46 L42 61 L22 61Z" fill="#075d34" opacity=".85"/><text x="32" y="57" text-anchor="middle" font-size="9" font-weight="900" fill="#fff">7</text>`;
+ if(outfit===3&&!g)body.innerHTML+=`<path d="M28 35 L32 41 L36 35" fill="none" stroke="#e9edf2" stroke-width="2.2"/><path d="M31 41 L33 41 L34 58 L32 61 L30 58Z" fill="#b51e2b"/>`;
+ if(p.vs>0){const vestColor=p.vs===1?"#aeb7c0":p.vs===2?"#e8b526":"#c51e35";body.innerHTML+=`<path d="M22 36 L27 34 L32 42 L37 34 L43 36 L45 65 Q32 70 19 65Z" fill="${vestColor}" fill-opacity=".82" stroke="#202832" stroke-width="1.1"/><path d="M27 35 L32 43 L37 35 M32 43 L32 65" stroke="#f4f6f8" stroke-opacity=".65" stroke-width="1.2" fill="none"/><path d="M20 54 L44 54" stroke="#111" stroke-opacity=".28" stroke-width="1"/>`;}
+ const head=document.createElement("div");head.className="walkhead humanhead";
+ head.innerHTML=`<svg viewBox="0 0 40 44" class="face3d" aria-hidden="true">
+ <defs><radialGradient id="${u}face" cx="36%" cy="24%" r="78%"><stop stop-color="#ffe0c5"/><stop offset=".5" stop-color="${skin}"/><stop offset="1" stop-color="#805038"/></radialGradient><linearGradient id="${u}hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#554033"/><stop offset=".5" stop-color="${hairColor}"/><stop offset="1" stop-color="#090909"/></linearGradient></defs>
+ <path d="M5 17 Q1 12 4 23 Q5 27 8 26 M35 17 Q39 12 36 23 Q35 27 32 26" fill="url(#${u}face)" stroke="#75452f" stroke-width=".8"/>
+ <path d="M7 11 Q7 3 20 3 Q33 3 33 11 L32 28 Q29 39 20 40 Q11 39 8 28Z" fill="url(#${u}face)" stroke="#71472f" stroke-width=".8"/>
+ <path d="M7 15 Q6 5 14 3 Q24 -1 31 5 Q35 9 33 16 L30 12 Q27 8 22 9 Q14 8 9 15Z" fill="url(#${u}hair)"/>
+ <path d="M10 17 Q14 14 18 17 M22 17 Q27 14 30 17" stroke="#39271f" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+ <ellipse cx="14.5" cy="20" rx="3.1" ry="2.5" fill="#fff"/><ellipse cx="25.5" cy="20" rx="3.1" ry="2.5" fill="#fff"/><ellipse cx="15" cy="20.2" rx="1.35" ry="2" fill="#38271e"/><ellipse cx="25" cy="20.2" rx="1.35" ry="2" fill="#38271e"/><circle cx="15.5" cy="19.4" r=".55" fill="#fff"/><circle cx="25.5" cy="19.4" r=".55" fill="#fff"/>
+ <path d="M20 20 Q18 25 19 26.5 Q20 28 22 26.5" fill="none" stroke="#9a6348" stroke-width="1.1" stroke-linecap="round"/><path d="M15 31 Q20 34 25 31" fill="none" stroke="#71382f" stroke-width="1.35" stroke-linecap="round"/><path d="M16 31.5 Q20 33 24 31.5" stroke="#fff" stroke-opacity=".45" stroke-width=".7" fill="none"/>
+ <path d="M10 26 Q12 30 15 29 M30 26 Q28 30 25 29" stroke="#a9684c" stroke-opacity=".35" stroke-width="1" fill="none"/><ellipse cx="11" cy="27" rx="3" ry="1.6" fill="#e88b78" opacity=".16"/><ellipse cx="29" cy="27" rx="3" ry="1.6" fill="#e88b78" opacity=".16"/>
+ ${g?`<path d="M8 9 Q10 1 20 1 Q31 1 33 10 L32 15 Q27 10 20 10 Q13 10 8 15Z" fill="url(#${u}hair)"/>`:``}
+ </svg>`;
+ const hair=document.createElementNS("http://www.w3.org/2000/svg","svg");hair.setAttribute("viewBox","0 0 64 96");hair.setAttribute("class","cf");hair.innerHTML=`<path d="M23 14 Q24 4 32 4 Q42 4 42 14 L40 19 Q37 12 31 13 Q26 12 23 19Z" fill="${hairColor}" opacity=".95"/>`;
+ cw.append(body);cw.append(head);cw.append(hair);
  a.innerHTML='<div class="gsh"></div>';a.append(cw);
- if(okPh(p.ph)){const zp=document.createElement("div");zp.className="zph";const im=document.createElement("img");im.src=p.ph;im.alt="";zp.append(im);a.append(zp)}
+ if(okPh(p.ph)){const zp=document.createElement("div");zp.className="zph";const im=document.createElement("img");im.src=p.ph;im.alt="صورة اللاعب";zp.append(im);a.append(zp)}
  if(p.mh>0){const hb=document.createElement("div");hb.className="zhp";hb.innerHTML='<u><i style="width:'+Math.max(0,Math.min(100,100*(p.hp==null?p.mh:p.hp)/p.mh))+'%"></i></u>'+(p.vs?"<s>🛡️</s>":"");a.append(hb)}
  if(p.hs>0){const hs=document.createElement("div");hs.className="zhs";hs.textContent="🏥 إنعاش";a.append(hs)}
- return a}
+ return a;
+}
 /* يضبط حركة الشخصية: مشي/جري/طيران/جلوس. كل شيء عبر CSS (transform/opacity) فقط */
 function animChar(el,walk,sp,run,vx,fly,sit){
  if(!el)return;const c=el.classList,st=el.style,s=el._s||(el._s={});
@@ -495,7 +552,7 @@ function mkIcon(p,cls){
  const n=document.createElement("div");n.className="mpn";n.textContent=String(p.n||"لاعب").slice(0,14);
  if(on!==null){const d=document.createElement("i");d.className="dot "+(on?"g":"o");n.prepend(d)}
  w.append(n);
- return L.divIcon({className:"mpi",html:w,iconSize:[80,90],iconAnchor:[40,34]})}
+ return L.divIcon({className:"mpi",html:w,iconSize:[96,122],iconAnchor:[48,48]})}
 function npcIcon(n){const w=document.createElement("div");w.className="mpw";const aw=document.createElement("div");aw.className="avw";const a=document.createElement("div");a.className="av npc";a.textContent=n.e;aw.append(a);w.append(aw);const t=document.createElement("div");t.className="mpn";t.textContent=n.n;w.append(t);return L.divIcon({className:"mpi",html:w,iconSize:[80,72],iconAnchor:[40,23]})}
 
 /* ===== الملف الشخصي ===== */
