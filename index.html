@@ -296,6 +296,11 @@ const map=L.map("map",{dragging:false,touchZoom:"center",doubleClickZoom:false,b
    لإيقاف الدقة العالية كلها اجعل SAT_NATIVE=17 */
 const SAT_NATIVE=19,SAT_BASE=17;
 const SAT_RETINA=(()=>{try{const c=navigator.connection||{},q=localStorage.getItem("zgq");return (window.devicePixelRatio||1)>=1.5&&q!=="low"&&q!=="mid"&&!c.saveData&&!/^(slow-2g|2g|3g)$/.test(c.effectiveType||"")}catch(e){return false}})();
+/* كشف مربعات "Map data not yet available": رمادي محايد ثابت اللون، أو بصمة متطابقة تتكرر (تُحفظ وتُتذكَّر بين الجلسات) */
+const SAT_BAD=new Set((()=>{try{return JSON.parse(localStorage.getItem("zsatbad")||"[]")}catch(e){return[]}})()),SAT_SEEN={};
+const satSig=im=>{const cv=document.createElement("canvas");cv.width=cv.height=16;const g=cv.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(im,0,0,16,16);const d=g.getImageData(0,0,16,16).data,n=d.length/4;let a=0,b=0,ch=0,h=5381;
+ for(let i=0;i<d.length;i+=4){const r=d[i],gr=d[i+1],bl=d[i+2],l=r*.3+gr*.59+bl*.11;a+=l;b+=l*l;ch+=Math.max(r,gr,bl)-Math.min(r,gr,bl);h=((h*33)^(l>>3))>>>0}
+ const m=a/n,v=b/n-m*m;return{h:h,v:v,flat:v<40&&ch/n<9}};
 const SatHD=L.TileLayer.extend({createTile:function(c,done){
  const z=this._getZoomForUrl(),ts=this.getTileSize().x,el=document.createElement("div"),self=this;let fin=0;
  const end=()=>{if(!fin){fin=1;done(null,el)}};
@@ -303,8 +308,8 @@ const SatHD=L.TileLayer.extend({createTile:function(c,done){
  const put=zz=>{const o=at(zz);el.style.background=zz===z?"url("+o.u+") 0 0/100% 100%":"url("+o.u+") -"+((c.x%o.k)*ts)+"px -"+((c.y%o.k)*ts)+"px/"+(ts*o.k)+"px "+(ts*o.k)+"px";end()};
  const probe=zz=>{if(zz<=SAT_BASE){put(SAT_BASE);return}
   const im=new Image();im.crossOrigin="anonymous";
-  im.onload=()=>{let bad=false;try{const cv=document.createElement("canvas");cv.width=cv.height=8;const g=cv.getContext("2d");g.drawImage(im,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let a=0,b=0;
-   for(let i=0;i<d.length;i+=4){const l=d[i]*.3+d[i+1]*.59+d[i+2]*.11;a+=l;b+=l*l}const m=a/64;bad=(b/64-m*m)<9&&m>150}catch(e){}
+  im.onload=()=>{let bad=false;try{const r=satSig(im);bad=r.flat||SAT_BAD.has(r.h);
+   if(!bad){const n=SAT_SEEN[r.h]=(SAT_SEEN[r.h]||0)+1;if(n>=3&&r.v<200){bad=true;SAT_BAD.add(r.h);try{localStorage.setItem("zsatbad",JSON.stringify([...SAT_BAD].slice(-20)))}catch(e){}}}}catch(e){}
    if(bad)probe(zz-1);else put(zz)};
   im.onerror=()=>probe(zz-1);im.src=at(zz).u};
  if(z<=SAT_BASE)put(z);else probe(z);return el}});
