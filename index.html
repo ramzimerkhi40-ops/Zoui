@@ -1418,67 +1418,7 @@ if(prof&&prof.n&&prof.ph&&prof.id){devAdd(prof.id);startGame()}else{oldProf=prof
 </script>
 <script>
 /* ===== تسلية الدخول: ألصق هذا الكتلة قبل <!-- محرك اللاعب ثلاثي الأبعاد. ضع ملف male-adult-01.glb داخل مجلد ./zoui/ بجانب اللعبة. -->
-<script type="module">
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js";
-import { clone as cloneSkeleton } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js";
-const MODEL_URL="./zoui/male-adult-01.glb";
-const loader=new GLTFLoader();
-let source=null,clips=[],loadFailed=false;
-const avatars=new Map();
-const MAX_AVATARS=7;
-const clock=new THREE.Clock();
-function chooseClip(words){return clips.find(c=>words.some(w=>c.name.toLowerCase().includes(w)))||null}
-function makeRenderer(canvas){
- const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));
- renderer.setSize(128,156,false);
- renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.setClearColor(0x000000,0);
- const scene=new THREE.Scene();
- scene.add(new THREE.HemisphereLight(0xffffff,0x536071,2.0));
- const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(2,4,5);scene.add(key);
- const rim=new THREE.DirectionalLight(0x9fc8ff,1.0);rim.position.set(-3,2,-3);scene.add(rim);
- const camera=new THREE.PerspectiveCamera(27,128/156,.1,30);camera.position.set(0,1.02,4.2);camera.lookAt(0,.91,0);
- return {renderer,scene,camera};
-}
-function mount(el){
- if(!source||!el||avatars.has(el)||avatars.size>=MAX_AVATARS)return;
- const canvas=el.querySelector(".z3d-canvas");if(!canvas)return;
- try{
-  const {renderer,scene,camera}=makeRenderer(canvas);
-  const model=cloneSkeleton(source);
-  // استنساخ آمن للشخصيات ذات العظام حتى لا تتشارك نسخ اللاعبين نفس الهيكل
-  model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone()}}});
-  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-  const center=bounds.getCenter(new THREE.Vector3());
-  model.position.sub(center);model.position.y-=bounds.min.y-center.y;
-  const scale=1.72/Math.max(size.y,.01);model.scale.setScalar(scale);
-  const pivot=new THREE.Group();pivot.add(model);scene.add(pivot);
-  const mixer=new THREE.AnimationMixer(model);
-  const idle=chooseClip(["idle","stand"]),walk=chooseClip(["walk"]),run=chooseClip(["run"]);
-  let active=null;
-  function play(clip){if(!clip||active===clip)return;const next=mixer.clipAction(clip);next.reset().fadeIn(.18).play();if(active)mixer.clipAction(active).fadeOut(.18);active=clip}
-  play(idle||clips[0]);
-  const st={renderer,scene,camera,pivot,mixer,play,idle,walk,run,active,last:0};
-  avatars.set(el,st);el.classList.add("z3d-ready");
- }catch(e){console.warn("Zoui 3D avatar setup failed",e)}
-}
-function scan(){document.querySelectorAll('.walkchar[data-z3d-avatar="1"]').forEach(mount)}
-loader.load(MODEL_URL,g=>{
- source=g.scene;clips=g.animations||[];
- // مركز النموذج واتجاهه مضبوط داخل كل نسخة؛ ملفات المستخدمين تبقى منفصلة عن المحرك.
- scan();
-},undefined,e=>{loadFailed=true;console.warn("تعذر تحميل نموذج زوي ثلاثي الأبعاد من "+MODEL_URL,e);});
-const observer=new MutationObserver(scan);observer.observe(document.body,{childList:true,subtree:true});
-window.Zoui3D={
- update(el,moving,running,yaw,sitting,flying){const a=avatars.get(el);if(!a)return;const clip=flying?chooseClip(["hurt","fall"]):sitting?chooseClip(["sit","idle"]):moving?(running?(a.run||a.walk):(a.walk||a.run)):a.idle; a.play(clip||a.idle);a.pivot.rotation.y=THREE.MathUtils.degToRad(yaw||0);},
- status(){return {loaded:!!source,animations:clips.map(c=>c.name),active:avatars.size,failed:loadFailed}}
-};
-let frame=0;
-function render(){requestAnimationFrame(render);frame++;if(frame%2)return;const dt=Math.min(clock.getDelta()*2,.06);for(const a of avatars.values()){a.mixer.update(dt);a.renderer.render(a.scene,a.camera)}}
-render();
-</script>
+
 
 </body> في index.html ===== */
 (function(){try{
@@ -4065,67 +4005,7 @@ function zcPanel(msg,ok,keep){
 }catch(e){console.error(e)}})();
 </script>
 <!-- ===== ترقية الغرافيك والهوية البصرية — ألصق هذا الكتلة كاملة قبل <!-- محرك اللاعب ثلاثي الأبعاد. ضع ملف male-adult-01.glb داخل مجلد ./zoui/ بجانب اللعبة. -->
-<script type="module">
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js";
-import { clone as cloneSkeleton } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js";
-const MODEL_URL="./zoui/male-adult-01.glb";
-const loader=new GLTFLoader();
-let source=null,clips=[],loadFailed=false;
-const avatars=new Map();
-const MAX_AVATARS=7;
-const clock=new THREE.Clock();
-function chooseClip(words){return clips.find(c=>words.some(w=>c.name.toLowerCase().includes(w)))||null}
-function makeRenderer(canvas){
- const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));
- renderer.setSize(128,156,false);
- renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.setClearColor(0x000000,0);
- const scene=new THREE.Scene();
- scene.add(new THREE.HemisphereLight(0xffffff,0x536071,2.0));
- const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(2,4,5);scene.add(key);
- const rim=new THREE.DirectionalLight(0x9fc8ff,1.0);rim.position.set(-3,2,-3);scene.add(rim);
- const camera=new THREE.PerspectiveCamera(27,128/156,.1,30);camera.position.set(0,1.02,4.2);camera.lookAt(0,.91,0);
- return {renderer,scene,camera};
-}
-function mount(el){
- if(!source||!el||avatars.has(el)||avatars.size>=MAX_AVATARS)return;
- const canvas=el.querySelector(".z3d-canvas");if(!canvas)return;
- try{
-  const {renderer,scene,camera}=makeRenderer(canvas);
-  const model=cloneSkeleton(source);
-  // استنساخ آمن للشخصيات ذات العظام حتى لا تتشارك نسخ اللاعبين نفس الهيكل
-  model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone()}}});
-  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-  const center=bounds.getCenter(new THREE.Vector3());
-  model.position.sub(center);model.position.y-=bounds.min.y-center.y;
-  const scale=1.72/Math.max(size.y,.01);model.scale.setScalar(scale);
-  const pivot=new THREE.Group();pivot.add(model);scene.add(pivot);
-  const mixer=new THREE.AnimationMixer(model);
-  const idle=chooseClip(["idle","stand"]),walk=chooseClip(["walk"]),run=chooseClip(["run"]);
-  let active=null;
-  function play(clip){if(!clip||active===clip)return;const next=mixer.clipAction(clip);next.reset().fadeIn(.18).play();if(active)mixer.clipAction(active).fadeOut(.18);active=clip}
-  play(idle||clips[0]);
-  const st={renderer,scene,camera,pivot,mixer,play,idle,walk,run,active,last:0};
-  avatars.set(el,st);el.classList.add("z3d-ready");
- }catch(e){console.warn("Zoui 3D avatar setup failed",e)}
-}
-function scan(){document.querySelectorAll('.walkchar[data-z3d-avatar="1"]').forEach(mount)}
-loader.load(MODEL_URL,g=>{
- source=g.scene;clips=g.animations||[];
- // مركز النموذج واتجاهه مضبوط داخل كل نسخة؛ ملفات المستخدمين تبقى منفصلة عن المحرك.
- scan();
-},undefined,e=>{loadFailed=true;console.warn("تعذر تحميل نموذج زوي ثلاثي الأبعاد من "+MODEL_URL,e);});
-const observer=new MutationObserver(scan);observer.observe(document.body,{childList:true,subtree:true});
-window.Zoui3D={
- update(el,moving,running,yaw,sitting,flying){const a=avatars.get(el);if(!a)return;const clip=flying?chooseClip(["hurt","fall"]):sitting?chooseClip(["sit","idle"]):moving?(running?(a.run||a.walk):(a.walk||a.run)):a.idle; a.play(clip||a.idle);a.pivot.rotation.y=THREE.MathUtils.degToRad(yaw||0);},
- status(){return {loaded:!!source,animations:clips.map(c=>c.name),active:avatars.size,failed:loadFailed}}
-};
-let frame=0;
-function render(){requestAnimationFrame(render);frame++;if(frame%2)return;const dt=Math.min(clock.getDelta()*2,.06);for(const a of avatars.values()){a.mixer.update(dt);a.renderer.render(a.scene,a.camera)}}
-render();
-</script>
+
 
 </body> في آخر الملف ===== -->
 <style id="zv-style">
@@ -4634,67 +4514,78 @@ body.zbt-pgold #toast,body.zbt-pgold .nc{border-color:#ffd23f}body.zbt-pnight #t
 </script>
 
 <!-- محرك اللاعب ثلاثي الأبعاد. ضع ملف male-adult-01.glb داخل مجلد ./zoui/ بجانب اللعبة. -->
+
+
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkeleton } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js";
+
 const MODEL_URL="./zoui/male-adult-01.glb";
-const loader=new GLTFLoader();
-let source=null,clips=[],loadFailed=false;
-const avatars=new Map();
+const loader=new GLTFLoader(), avatars=new Map(), clock=new THREE.Clock();
 const MAX_AVATARS=7;
-const clock=new THREE.Clock();
-function chooseClip(words){return clips.find(c=>words.some(w=>c.name.toLowerCase().includes(w)))||null}
+let source=null, loadFailed=false;
+const norm=s=>(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 function makeRenderer(canvas){
  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));
- renderer.setSize(128,156,false);
- renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.setClearColor(0x000000,0);
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+ renderer.setSize(192,234,false); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.setClearColor(0,0);
  const scene=new THREE.Scene();
- scene.add(new THREE.HemisphereLight(0xffffff,0x536071,2.0));
- const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(2,4,5);scene.add(key);
- const rim=new THREE.DirectionalLight(0x9fc8ff,1.0);rim.position.set(-3,2,-3);scene.add(rim);
- const camera=new THREE.PerspectiveCamera(27,128/156,.1,30);camera.position.set(0,1.02,4.2);camera.lookAt(0,.91,0);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x536071,2));
+ const key=new THREE.DirectionalLight(0xffffff,2.1);key.position.set(2,4,5);scene.add(key);
+ const rim=new THREE.DirectionalLight(0x9fc8ff,.9);rim.position.set(-3,2,-3);scene.add(rim);
+ const camera=new THREE.PerspectiveCamera(27,192/234,.1,30);camera.position.set(0,1.02,4.2);camera.lookAt(0,.91,0);
  return {renderer,scene,camera};
 }
 function mount(el){
  if(!source||!el||avatars.has(el)||avatars.size>=MAX_AVATARS)return;
  const canvas=el.querySelector(".z3d-canvas");if(!canvas)return;
  try{
-  const {renderer,scene,camera}=makeRenderer(canvas);
-  const model=cloneSkeleton(source);
-  // استنساخ آمن للشخصيات ذات العظام حتى لا تتشارك نسخ اللاعبين نفس الهيكل
-  model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone()}}});
-  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-  const center=bounds.getCenter(new THREE.Vector3());
-  model.position.sub(center);model.position.y-=bounds.min.y-center.y;
-  const scale=1.72/Math.max(size.y,.01);model.scale.setScalar(scale);
+  const {renderer,scene,camera}=makeRenderer(canvas), model=cloneSkeleton(source);
+  model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});
+  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  model.position.sub(center);model.position.y-=bounds.min.y-center.y;model.scale.setScalar(1.72/Math.max(size.y,.01));
   const pivot=new THREE.Group();pivot.add(model);scene.add(pivot);
-  const mixer=new THREE.AnimationMixer(model);
-  const idle=chooseClip(["idle","stand"]),walk=chooseClip(["walk"]),run=chooseClip(["run"]);
-  let active=null;
-  function play(clip){if(!clip||active===clip)return;const next=mixer.clipAction(clip);next.reset().fadeIn(.18).play();if(active)mixer.clipAction(active).fadeOut(.18);active=clip}
-  play(idle||clips[0]);
-  const st={renderer,scene,camera,pivot,mixer,play,idle,walk,run,active,last:0};
+  const bones={};
+  model.traverse(o=>{if(o.isBone){const n=norm(o.name);bones[n]=o;}});
+  const find=(...names)=>{for(const n of names){const b=bones[norm(n)];if(b)return b;}return null;};
+  const rig={
+   hips:find("Bip01 Pelvis"), spine:find("Bip01 Spine"), chest:find("Bip01 Spine2"), neck:find("Bip01 Neck"),head:find("Bip01 Head"),
+   lThigh:find("Bip01 L Thigh"),rThigh:find("Bip01 R Thigh"),lCalf:find("Bip01 L Calf"),rCalf:find("Bip01 R Calf"),
+   lFoot:find("Bip01 L Foot"),rFoot:find("Bip01 R Foot"),lArm:find("Bip01 L UpperArm"),rArm:find("Bip01 R UpperArm"),
+   lFore:find("Bip01 L Forearm"),rFore:find("Bip01 R Forearm")
+  };
+  const base={};for(const [k,b] of Object.entries(rig))if(b)base[k]={x:b.rotation.x,y:b.rotation.y,z:b.rotation.z};
+  const st={renderer,scene,camera,pivot,rig,base,yaw:0,targetYaw:0,phase:0,moving:false,running:false,sitting:false,flying:false,speed:0};
   avatars.set(el,st);el.classList.add("z3d-ready");
- }catch(e){console.warn("Zoui 3D avatar setup failed",e)}
+ }catch(e){console.warn("Zoui 3D avatar setup failed",e);}
 }
-function scan(){document.querySelectorAll('.walkchar[data-z3d-avatar="1"]').forEach(mount)}
-loader.load(MODEL_URL,g=>{
- source=g.scene;clips=g.animations||[];
- // مركز النموذج واتجاهه مضبوط داخل كل نسخة؛ ملفات المستخدمين تبقى منفصلة عن المحرك.
- scan();
-},undefined,e=>{loadFailed=true;console.warn("تعذر تحميل نموذج زوي ثلاثي الأبعاد من "+MODEL_URL,e);});
-const observer=new MutationObserver(scan);observer.observe(document.body,{childList:true,subtree:true});
+function scan(){document.querySelectorAll('.walkchar[data-z3d-avatar="1"]').forEach(mount);}
+loader.load(MODEL_URL,g=>{source=g.scene;scan();},undefined,e=>{loadFailed=true;console.warn("تعذر تحميل نموذج زوي: "+MODEL_URL,e);});
+const observer=new MutationObserver(scan);if(document.body)observer.observe(document.body,{childList:true,subtree:true});
 window.Zoui3D={
- update(el,moving,running,yaw,sitting,flying){const a=avatars.get(el);if(!a)return;const clip=flying?chooseClip(["hurt","fall"]):sitting?chooseClip(["sit","idle"]):moving?(running?(a.run||a.walk):(a.walk||a.run)):a.idle; a.play(clip||a.idle);a.pivot.rotation.y=THREE.MathUtils.degToRad(yaw||0);},
- status(){return {loaded:!!source,animations:clips.map(c=>c.name),active:avatars.size,failed:loadFailed}}
+ update(el,moving,running,yaw,sitting,flying){const a=avatars.get(el);if(!a)return;a.moving=!!moving;a.running=!!running;a.sitting=!!sitting;a.flying=!!flying;if(Number.isFinite(yaw))a.targetYaw=THREE.MathUtils.degToRad(yaw);},
+ status(){return {loaded:!!source,animations:[],proceduralRig:!!source,active:avatars.size,failed:loadFailed,bones:source?80:0};}
 };
-let frame=0;
-function render(){requestAnimationFrame(render);frame++;if(frame%2)return;const dt=Math.min(clock.getDelta()*2,.06);for(const a of avatars.values()){a.mixer.update(dt);a.renderer.render(a.scene,a.camera)}}
+function animateRig(a,dt){
+ const r=a.rig,b=a.base; a.speed=THREE.MathUtils.damp(a.speed,a.moving?(a.running?1.35:1):0,8,dt);a.phase+=dt*(5.5+ a.speed*5.5);
+ const swing=Math.sin(a.phase)*.62*a.speed, opposite=Math.sin(a.phase+Math.PI)*.62*a.speed;
+ const put=(key,x=0,y=0,z=0)=>{const bone=r[key],v=b[key];if(bone&&v){bone.rotation.x=v.x+x;bone.rotation.y=v.y+y;bone.rotation.z=v.z+z;}};
+ const idle=a.sitting?0:1;
+ put("lThigh",swing*idle);put("rThigh",opposite*idle);
+ put("lCalf",Math.max(0,-swing)*.72*idle);put("rCalf",Math.max(0,-opposite)*.72*idle);
+ put("lFoot",Math.max(0,swing)*-.25*idle);put("rFoot",Math.max(0,opposite)*-.25*idle);
+ put("lArm",opposite*.72*idle,0,.04);put("rArm",swing*.72*idle,0,-.04);
+ put("lFore",-.12*a.speed);put("rFore",-.12*a.speed);
+ put("hips",Math.sin(a.phase*2)*.025*a.speed,0,Math.sin(a.phase)*.025*a.speed);
+ put("spine",0,0,Math.sin(a.phase)*.018*a.speed);put("chest",0,0,-Math.sin(a.phase)*.025*a.speed);
+ put("neck",0,Math.sin(a.phase*.5)*.025,0);put("head",Math.sin(a.phase*.5)*.012,Math.sin(a.phase*.7)*.018,0);
+}
+function render(){requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);for(const a of avatars.values()){
+ const delta=Math.atan2(Math.sin(a.targetYaw-a.yaw),Math.cos(a.targetYaw-a.yaw));a.yaw+=delta*(1-Math.exp(-dt*9));a.pivot.rotation.y=a.yaw;
+ animateRig(a,dt);a.renderer.render(a.scene,a.camera);
+}}
 render();
 </script>
-
 </body>
 </html>
