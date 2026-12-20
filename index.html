@@ -561,12 +561,14 @@ function buildChar(p,cls,on){
   const hip=new THREE.Group();hip.position.set(x,.91,0);root.add(hip);
   z3Capsule(.102,.25,mats.pants,hip,0,-.20,0);
   const knee=new THREE.Group();knee.position.set(0,-.40,0);hip.add(knee);
-  z3Mesh(new THREE.SphereGeometry(.083,14,12),mats.pants,knee,0,0,0);
+  z3Mesh(new THREE.SphereGeometry(.083,16,12),mats.pants,knee,0,0,0);
   z3Capsule(.078,.25,mats.pants,knee,0,-.17,0);
-  const shoe=z3Mesh(new THREE.BoxGeometry(.235,.125,.40),mats.shoe,knee,0,-.34,.105);shoe.rotation.x=-.045;
-  z3Mesh(new THREE.BoxGeometry(.235,.032,.40),mats.sole,knee,0,-.408,.105);
-  z3Mesh(new THREE.BoxGeometry(.20,.018,.24),mats.trim,knee,0,-.275,.03);
-  return {pivot:hip,knee};
+  const ankle=new THREE.Group();ankle.position.set(0,-.32,0);knee.add(ankle);
+  const shoe=z3Mesh(new THREE.BoxGeometry(.235,.125,.40),mats.shoe,ankle,0,-.035,.105);shoe.rotation.x=-.045;
+  z3Mesh(new THREE.BoxGeometry(.235,.032,.40),mats.sole,ankle,0,-.098,.105);
+  z3Mesh(new THREE.BoxGeometry(.20,.018,.24),mats.trim,ankle,0,-.012,.03);
+  for(let j=0;j<3;j++)z3Mesh(new THREE.BoxGeometry(.105,.008,.012),mats.white,ankle,0,-.004+j*.018,.205-j*.045);
+  return {pivot:hip,knee,ankle};
  }
  const legL=makeLeg(-.145),legR=makeLeg(.145);
  // Torso and neck
@@ -596,6 +598,9 @@ function buildChar(p,cls,on){
  // Small clothing details, collar and seams
  const collar=z3Mesh(new THREE.ConeGeometry(.105,.12,4),mats.trim,root,0,1.65,.19);collar.rotation.z=Math.PI;
  z3Mesh(new THREE.BoxGeometry(.018,.42,.012),mats.trim,root,0,1.34,.224);
+ z3Mesh(new THREE.BoxGeometry(.105,.105,.014),mats.shirtDark,root,.115,1.43,.218);
+ z3Mesh(new THREE.BoxGeometry(.115,.009,.016),mats.trim,root,.115,1.375,.23);
+ for(const x of [-.205,.205]){const seam=z3Mesh(new THREE.BoxGeometry(.012,.30,.012),mats.trim,root,x,1.34,.145);seam.material.transparent=true;seam.material.opacity=.32}
  if(outfit===2&&!g){const number=z3Mesh(new THREE.BoxGeometry(.15,.19,.012),mats.shirtDark,root,0,1.34,.23);number.material=mats.shirtDark;}
  if(p.vs>0){const vest=z3Mesh(new THREE.BoxGeometry(.34,.48,.025),z3Mat(p.vs===1?'#aeb7c0':p.vs===2?'#e8b526':'#c51e35',.65),root,0,1.34,.22);vest.material.transparent=true;vest.material.opacity=.52;}
  // subtle floor-contact highlight
@@ -606,32 +611,36 @@ function buildChar(p,cls,on){
  if(p.hs>0){const hs=document.createElement('div');hs.className='zhs';hs.textContent='🏥 إنعاش';a.append(hs)}
  return a;
 }
-// Shared articulated animation loop. The map/Firebase layers are untouched.
-const Z3_MOTION=window.Z3_MOTION||{name:'four-direction-human',stride:0.66,bob:0.032,cadence:7.4,idle:0.012,turn:0.19,elbow:0.30};
-if(!window.__z3AvatarLoop){window.__z3AvatarLoop=1;setInterval(()=>{
- const t=performance.now()*.001;
+// Advanced procedural gait: knee flex, foot lift, counter-swing, breathing,
+ // head stabilization and smooth shortest-path body turning.
+const Z3_MOTION=window.Z3_MOTION||{name:'natural-human-gait-v2',stride:.58,bob:.024,cadence:6.5,idle:.008,turn:.16,elbow:.38};
+if(!window.__z3AvatarLoop){window.__z3AvatarLoop=1;let z3Last=performance.now();setInterval(()=>{
+ const now=performance.now(),dt=Math.min(.08,Math.max(.008,(now-z3Last)/1000));z3Last=now;const t=now*.001;
  for(const r of Z3_AVATARS){
   if(!r.renderer||!r.renderer.domElement.isConnected){try{r.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});r.renderer.dispose();r.renderer.forceContextLoss()}catch(e){}Z3_AVATARS.delete(r);continue}
-  const moving=!!r.walking,phaseSpeed=moving?Z3_MOTION.cadence:1.15;
-  r.phase+=.042*phaseSpeed;
-  const s=Math.sin(r.phase),s2=Math.sin(r.phase*2);
-  const stride=moving?Z3_MOTION.stride:0.018*Math.sin(t*.9+r.phase);
+  const moving=!!r.walking,phaseSpeed=moving?Z3_MOTION.cadence:1.05;
+  r.phase+=dt*phaseSpeed;
+  const s=Math.sin(r.phase),s2=Math.sin(r.phase*2),s3=Math.sin(r.phase+.7),stride=moving?Z3_MOTION.stride:0;
   r.legL.pivot.rotation.x=s*stride;r.legR.pivot.rotation.x=-s*stride;
-  r.legL.knee.rotation.x=moving?Math.max(0,-s)*.68:0;
-  r.legR.knee.rotation.x=moving?Math.max(0,s)*.68:0;
-  r.armL.pivot.rotation.x=-s*stride*.78;r.armR.pivot.rotation.x=s*stride*.78;
-  r.armL.elbow.rotation.x=moving?-.12-Math.max(0,s)*Z3_MOTION.elbow: -.08;
-  r.armR.elbow.rotation.x=moving?-.12-Math.max(0,-s)*Z3_MOTION.elbow: -.08;
-  r.root.position.y=moving?Math.abs(s2)*Z3_MOTION.bob:Math.sin(t*1.25+r.phase)*Z3_MOTION.idle;
-  r.root.rotation.y+=(r.targetTurn-r.root.rotation.y)*Math.min(.32,Z3_MOTION.turn*1.55);
-  r.root.rotation.z=moving?Math.sin(r.phase)*.018:Math.sin(t*.8+r.phase)*.004;
-  r.root.rotation.x=moving?-.025:0;
-  r.head.rotation.y=Math.sin(t*.65+r.phase)*.045+(moving?-s*.035:0);
-  r.head.rotation.x=moving?Math.abs(s)*.018:Math.sin(t*.7+r.phase)*.012;
-  r.shadow.scale.x=1+(moving?Math.abs(s)*.045:0);
+  r.legL.knee.rotation.x=moving?Math.max(0,-s)*.82:0;r.legR.knee.rotation.x=moving?Math.max(0,s)*.82:0;
+  r.legL.ankle.rotation.x=moving?-.12*s-Math.max(0,-s)*.20:Math.sin(t*.8+r.phase)*.012;
+  r.legR.ankle.rotation.x=moving?.12*s-Math.max(0,s)*.20:Math.sin(t*.8+r.phase+1)*.012;
+  r.armL.pivot.rotation.x=-s*stride*.72;r.armR.pivot.rotation.x=s*stride*.72;
+  r.armL.pivot.rotation.z=-.035+(moving?s3*.035:0);r.armR.pivot.rotation.z=.035+(moving?-s3*.035:0);
+  r.armL.elbow.rotation.x=moving?-.18-Math.max(0,s)*Z3_MOTION.elbow:-.10;
+  r.armR.elbow.rotation.x=moving?-.18-Math.max(0,-s)*Z3_MOTION.elbow:-.10;
+  r.root.position.y=moving?Math.abs(s2)*Z3_MOTION.bob:Math.sin(t*1.1+r.phase)*Z3_MOTION.idle;
+  r.root.rotation.z=moving?Math.sin(r.phase)*.026:Math.sin(t*.7+r.phase)*.004;
+  r.root.rotation.x=moving?-.018:0;
+  const turnDelta=Math.atan2(Math.sin(r.targetTurn-r.root.rotation.y),Math.cos(r.targetTurn-r.root.rotation.y));
+  r.root.rotation.y+=turnDelta*Math.min(1,dt*8.5);
+  r.head.rotation.y=Math.sin(t*.55+r.phase)*.035+(moving?-s*.025:0)-turnDelta*.12;
+  r.head.rotation.x=moving?Math.abs(s)*.012:Math.sin(t*.65+r.phase)*.009;
+  r.head.rotation.z=moving?-Math.sin(r.phase)*.012:Math.sin(t*.6+r.phase)*.006;
+  r.shadow.scale.x=1+(moving?Math.abs(s)*.055:0);r.shadow.scale.y=.48-(moving?Math.abs(s)*.025:0);
   r.renderer.render(r.scene,r.camera);
  }
-},42)}
+},32)}
 
 /* يضبط حركة الشخصية: مشي/جري/طيران/جلوس. كل شيء عبر CSS (transform/opacity) فقط */
 function animChar(el,walk,sp,run,vx,fly,sit,vy=0){
@@ -1009,7 +1018,7 @@ function frame(now){
   else{if(sv()-(o.p.t||0)>86400000){if(!o.exp){o.exp=1;if(db)db.ref("players/"+k).remove().catch(()=>{})}o.mk.setOpacity(0);continue}bots++;if(!(window.zOffRoll&&window.zOffRoll(o,d))){o.cx=o.tx;o.cy=o.ty}}
   o.mk.setOpacity(isO?1:.85);o.mk.setLatLng([o.cx,o.cy]);
   const remoteChar=o.mk.getElement()?.querySelector(".walkchar");
-  if(remoteChar){const ex=(o.ty-o.cy)*111320*cosL,ey=(o.tx-o.cx)*111320,rem=Math.hypot(ex,ey),isFly=isO&&o.p.fe&&String(o.p.fe).startsWith("🐏")&&o.p.fx&&sv()-o.p.fx<5000;animChar(remoteChar,isO&&remoteMoving,rem>8?1.75:rem>3?1.25:1,rem>8,Math.max(-1,Math.min(1,ex/3)),!!isFly,!!(window.zSeated&&window.zSeated[k])||!!o.zch,Math.max(-1,Math.min(1,ey/3)))}
+  if(remoteChar){const ex=(o.ty-o.cy)*111320*cosL,ey=(o.tx-o.cx)*111320,rem=Math.hypot(ex,ey),isFly=isO&&o.p.fe&&String(o.p.fe).startsWith("🐏")&&o.p.fx&&sv()-o.p.fx<5000;animChar(remoteChar,isO&&remoteMoving,rem>8?1.75:rem>3?1.25:1,rem>8,Math.max(-1,Math.min(1,ex/3)),!!isFly,!!(window.zSeated&&window.zSeated[k])||!!o.zch,Math.max(-1,Math.min(1,-ey/3)))}
   if(isO!==o.on){o.on=isO;draw(k)}
   const P=peers[k];if(P&&P.audio){const dd=map.distance(pos,[o.cx,o.cy]);P.audio.volume=Math.max(.05,Math.min(1,1.15-dd/150))}}
  if(now-nearT>300){nearT=now;updNear()}
