@@ -289,23 +289,27 @@ const STAD=L.latLng(35.29538,7.35280),MOUNT=L.latLng(CENTER[0]+.0325,CENTER[1]);
 
 /* ===== الخريطة ===== */
 const map=L.map("map",{dragging:false,touchZoom:"center",doubleClickZoom:false,boxZoom:false,keyboard:false,scrollWheelZoom:"center",minZoom:14,maxZoom:19,bounceAtZoomLimits:false}).setView(CENTER,17);
-/* أقمار صناعية عالية الدقة: تطلب مربعات حتى المستوى 19، وإن لم تتوفر صورة دقيقة لمربع (مربع رمادي/غياب) يُستعمل بدلاً منه مربع المستوى 17 مكبَّراً.
-   لإيقاف هذه الميزة اجعل SAT_NATIVE=17 */
+/* أقمار صناعية أوضح عند التكبير والتصغير:
+   1) الهواتف عالية الكثافة تطلب مربعات بدقة مضاعفة (Retina) فتبدو الصورة أحدّ بدل أن تُمطّ وتتشوّش (لإيقافها SAT_RETINA=false)
+   2) إن غابت صورة دقيقة لمربع (رمادي/غياب) يُجرَّب المستوى الأدنى تدريجياً 19→18→17 بدل القفز إلى 17 المكبَّر 4 أضعاف
+   3) تُحمَّل المربعات أثناء الحركة (updateWhenIdle=false) فلا تبقى الحواف ضبابية حتى تتوقف
+   لإيقاف الدقة العالية كلها اجعل SAT_NATIVE=17 */
 const SAT_NATIVE=19,SAT_BASE=17;
+const SAT_RETINA=(()=>{try{const c=navigator.connection||{},q=localStorage.getItem("zgq");return (window.devicePixelRatio||1)>=1.5&&q!=="low"&&q!=="mid"&&!c.saveData&&!/^(slow-2g|2g|3g)$/.test(c.effectiveType||"")}catch(e){return false}})();
 const SatHD=L.TileLayer.extend({createTile:function(c,done){
- const z=this._getZoomForUrl(),el=document.createElement("div"),url=this.getTileUrl(c),self=this;let fin=0;
+ const z=this._getZoomForUrl(),ts=this.getTileSize().x,el=document.createElement("div"),self=this;let fin=0;
  const end=()=>{if(!fin){fin=1;done(null,el)}};
- const fb=()=>{if(z<=SAT_BASE){el.style.background="url("+url+") 0 0/100% 100%";end();return}
-  const k=Math.pow(2,z-SAT_BASE),u=L.Util.template(self._url,{x:Math.floor(c.x/k),y:Math.floor(c.y/k),z:SAT_BASE});
-  el.style.background="url("+u+") -"+((c.x%k)*256)+"px -"+((c.y%k)*256)+"px/"+(256*k)+"px "+(256*k)+"px";end()};
- if(z<=SAT_BASE){fb();return el}
- const im=new Image();im.crossOrigin="anonymous";
- im.onload=()=>{let bad=false;try{const cv=document.createElement("canvas");cv.width=cv.height=8;const g=cv.getContext("2d");g.drawImage(im,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let a=0,b=0;
-  for(let i=0;i<d.length;i+=4){const l=d[i]*.3+d[i+1]*.59+d[i+2]*.11;a+=l;b+=l*l}const m=a/64;bad=(b/64-m*m)<9&&m>150}catch(e){}
-  if(bad)fb();else{el.style.background="url("+url+") 0 0/100% 100%";end()}};
- im.onerror=()=>fb();im.src=url;return el}});
-const satLayer=new SatHD("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,maxNativeZoom:SAT_NATIVE,keepBuffer:3,attribution:"Imagery © Esri, Maxar"});
-const roadOverlay=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,maxNativeZoom:19,opacity:.92,attribution:"© Esri"});
+ const at=zz=>{const k=Math.pow(2,z-zz);return{k:k,u:L.Util.template(self._url,{x:Math.floor(c.x/k),y:Math.floor(c.y/k),z:zz})}};
+ const put=zz=>{const o=at(zz);el.style.background=zz===z?"url("+o.u+") 0 0/100% 100%":"url("+o.u+") -"+((c.x%o.k)*ts)+"px -"+((c.y%o.k)*ts)+"px/"+(ts*o.k)+"px "+(ts*o.k)+"px";end()};
+ const probe=zz=>{if(zz<=SAT_BASE){put(SAT_BASE);return}
+  const im=new Image();im.crossOrigin="anonymous";
+  im.onload=()=>{let bad=false;try{const cv=document.createElement("canvas");cv.width=cv.height=8;const g=cv.getContext("2d");g.drawImage(im,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let a=0,b=0;
+   for(let i=0;i<d.length;i+=4){const l=d[i]*.3+d[i+1]*.59+d[i+2]*.11;a+=l;b+=l*l}const m=a/64;bad=(b/64-m*m)<9&&m>150}catch(e){}
+   if(bad)probe(zz-1);else put(zz)};
+  im.onerror=()=>probe(zz-1);im.src=at(zz).u};
+ if(z<=SAT_BASE)put(z);else probe(z);return el}});
+const satLayer=new SatHD("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{detectRetina:SAT_RETINA,maxZoom:SAT_RETINA?20:19,maxNativeZoom:SAT_RETINA?SAT_NATIVE-1:SAT_NATIVE,keepBuffer:3,updateWhenIdle:false,updateInterval:150,attribution:"Imagery © Esri, Maxar"});
+const roadOverlay=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{detectRetina:SAT_RETINA,maxZoom:SAT_RETINA?20:19,maxNativeZoom:SAT_RETINA?18:19,opacity:.92,keepBuffer:3,updateWhenIdle:false,updateInterval:150,attribution:"© Esri"});
 const layers={hybrid:L.layerGroup([satLayer,roadOverlay]),sat:satLayer,street:L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"})};
 /* خريطة مصغرة مستقلة: صور جوية وطرق ومواقع اللاعبين */
 const miniMap=L.map("miniMapCanvas",{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false}).setView(CENTER,17);
@@ -3623,6 +3627,7 @@ body.zbo #zbh{left:232px;opacity:1}
 /* ---- الخريطة والأجواء ---- */
 body.q-high #map:not(.meetMode) .leaflet-tile-pane{filter:saturate(1.2) contrast(1.07) brightness(1.03)}
 body.q-mid #map:not(.meetMode) .leaflet-tile-pane{filter:saturate(1.1) contrast(1.04)}
+body.q-ultra #map:not(.meetMode) .leaflet-tile-pane{filter:saturate(1.26) contrast(1.13) brightness(1.02)}
 #zvig{position:absolute;inset:0;z-index:455;pointer-events:none;box-shadow:inset 0 0 80px #000b}
 body.q-high #zvig{background:radial-gradient(110% 80% at 88% -5%,#ffe9a83a,#0000 55%),radial-gradient(90% 60% at 10% 110%,#0a3a1f33,#0000 60%)}
 body.nt.q-high #zvig{background:radial-gradient(110% 80% at 50% -10%,#3a5cff26,#0000 60%)}
