@@ -218,7 +218,7 @@ label{display:block;margin:8px}
  <button id="coords">🧭 إحداثياتي</button>
  <button id="edit">📍 أضف المعالم</button>
  <button id="copy">📋 انسخ قائمة المعالم</button>
- <button id="unblock">🔓 إلغاء الحظر</button>
+ <button id="unblock">🔓 المحظورون وإلغاء الحظر</button>
  <button id="close">✅ تم</button>
 </div>
 
@@ -301,18 +301,29 @@ const SAT_BAD=new Set((()=>{try{return JSON.parse(localStorage.getItem("zsatbad"
 const satSig=im=>{const cv=document.createElement("canvas");cv.width=cv.height=16;const g=cv.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(im,0,0,16,16);const d=g.getImageData(0,0,16,16).data,n=d.length/4;let a=0,b=0,ch=0,h=5381;
  for(let i=0;i<d.length;i+=4){const r=d[i],gr=d[i+1],bl=d[i+2],l=r*.3+gr*.59+bl*.11;a+=l;b+=l*l;ch+=Math.max(r,gr,bl)-Math.min(r,gr,bl);h=((h*33)^(l>>3))>>>0}
  const m=a/n,v=b/n-m*m;return{h:h,v:v,flat:v<40&&ch/n<9}};
+/* حدّة المربعات (Unsharp 3×3): تُنفَّذ مرة واحدة لكل مربع عند إنشائه، فلا كلفة أثناء الحركة */
+const satSharpen=(g,a,e)=>{const w=256,d=g.getImageData(0,0,w,w),s=d.data,n=w*w,r=w*4;
+ if(e>0){/* إزالة الضباب: تمديد التدرّج اللوني بين الشريحتين 2% و98% */
+  const h=new Uint32Array(256);for(let p=0;p<s.length;p+=4)h[(s[p]*.3+s[p+1]*.59+s[p+2]*.11)|0]++;
+  let c=0,lo=0,hi=255,sm=0;const t1=n*.02,t2=n*.98;for(let i=0;i<256;i++){c+=h[i];sm+=h[i]*i;if(c<t1)lo=i;if(c<=t2)hi=i}
+  const m=sm/n,f=Math.min(1.9,1+(255/Math.max(40,hi-lo)-1)*e);/* التمديد حول متوسط السطوع فلا يغمق الصورة */
+  if(f>1.02)for(let p=0;p<s.length;p+=4){s[p]=(s[p]-m)*f+m;s[p+1]=(s[p+1]-m)*f+m;s[p+2]=(s[p+2]-m)*f+m}}
+ if(a>0){const o=new Uint8ClampedArray(s),k=1+4*a;
+  for(let y=1;y<w-1;y++){let p=y*r+4;for(let x=1;x<w-1;x++,p+=4){o[p]=s[p]*k-a*(s[p-4]+s[p+4]+s[p-r]+s[p+r]);o[p+1]=s[p+1]*k-a*(s[p-3]+s[p+5]+s[p-r+1]+s[p+r+1]);o[p+2]=s[p+2]*k-a*(s[p-2]+s[p+6]+s[p-r+2]+s[p+r+2])}}
+  g.putImageData(new ImageData(o,w,w),0,0)}else g.putImageData(d,0,0)};
+const satBad=im=>{try{const r=satSig(im);let bad=r.flat||SAT_BAD.has(r.h);
+ if(!bad){const n=SAT_SEEN[r.h]=(SAT_SEEN[r.h]||0)+1;if(n>=3&&r.v<200){bad=true;SAT_BAD.add(r.h);try{localStorage.setItem("zsatbad",JSON.stringify([...SAT_BAD].slice(-20)))}catch(e){}}}return bad}catch(e){return false}};
 const SatHD=L.TileLayer.extend({createTile:function(c,done){
- const z=this._getZoomForUrl(),ts=this.getTileSize().x,el=document.createElement("div"),self=this;let fin=0;
- const end=()=>{if(!fin){fin=1;done(null,el)}};
+ const z=this._getZoomForUrl(),cv=document.createElement("canvas"),self=this;cv.width=cv.height=256;let fin=0;
+ const end=()=>{if(!fin){fin=1;done(null,cv)}};
  const at=zz=>{const k=Math.pow(2,z-zz);return{k:k,u:L.Util.template(self._url,{x:Math.floor(c.x/k),y:Math.floor(c.y/k),z:zz})}};
- const put=zz=>{const o=at(zz);el.style.background=zz===z?"url("+o.u+") 0 0/100% 100%":"url("+o.u+") -"+((c.x%o.k)*ts)+"px -"+((c.y%o.k)*ts)+"px/"+(ts*o.k)+"px "+(ts*o.k)+"px";end()};
- const probe=zz=>{if(zz<=SAT_BASE){put(SAT_BASE);return}
-  const im=new Image();im.crossOrigin="anonymous";
-  im.onload=()=>{let bad=false;try{const r=satSig(im);bad=r.flat||SAT_BAD.has(r.h);
-   if(!bad){const n=SAT_SEEN[r.h]=(SAT_SEEN[r.h]||0)+1;if(n>=3&&r.v<200){bad=true;SAT_BAD.add(r.h);try{localStorage.setItem("zsatbad",JSON.stringify([...SAT_BAD].slice(-20)))}catch(e){}}}}catch(e){}
-   if(bad)probe(zz-1);else put(zz)};
-  im.onerror=()=>probe(zz-1);im.src=at(zz).u};
- if(z<=SAT_BASE)put(z);else probe(z);return el}});
+ const paint=(im,zz)=>{try{const g=cv.getContext("2d"),k=Math.pow(2,z-zz);g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
+   if(k===1)g.drawImage(im,0,0,256,256);else{const sw=256/k;g.drawImage(im,(c.x%k)*sw,(c.y%k)*sw,sw,sw,0,0,256,256)}
+   const a=(window.ZSHARP?window.ZSHARP():.4)*(k>1?1.25:1),en=window.ZENH?window.ZENH():.35;if(a>0||en>0)try{satSharpen(g,Math.min(.95,a),en)}catch(e){}}catch(e){}end()};
+ const load=(zz,ok,bad)=>{const im=new Image();im.crossOrigin="anonymous";im.onload=()=>ok(im);im.onerror=bad;im.src=at(zz).u};
+ const plain=zz=>{const im=new Image();im.onload=()=>paint(im,zz);im.onerror=end;im.src=at(zz).u};
+ const probe=zz=>{const last=zz<=SAT_BASE;load(zz,im=>{if(!last&&satBad(im))probe(zz-1);else paint(im,zz)},()=>last?plain(zz):probe(zz-1))};
+ probe(z);return cv}});
 const satLayer=new SatHD("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{detectRetina:SAT_RETINA,maxZoom:SAT_RETINA?20:19,maxNativeZoom:SAT_RETINA?SAT_NATIVE-1:SAT_NATIVE,keepBuffer:3,updateWhenIdle:false,updateInterval:150,attribution:"Imagery © Esri, Maxar"});
 const roadOverlay=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{detectRetina:SAT_RETINA,maxZoom:SAT_RETINA?20:19,maxNativeZoom:SAT_RETINA?18:19,opacity:.92,keepBuffer:3,updateWhenIdle:false,updateInterval:150,attribution:"© Esri"});
 const layers={hybrid:L.layerGroup([satLayer,roadOverlay]),sat:satLayer,street:L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"})};
@@ -1002,8 +1013,28 @@ function upsert(k,p){
  const ph=typeof p.ph=="string"?p.ph:"";
  const sig=[p.n,p.m,p.mt,p.v,p.on,p.fx,p.fe,p.g,p.o,p.k,p.lv,p.hp,p.mh,p.vs,p.hs,p.dg,ph.length,ph.slice(100,130)].join("|");
  if(sig!==o.sig){o.sig=sig;draw(k);if(p.m)setTimeout(()=>draw(k),6700);if(p.fx&&p.fe)setTimeout(()=>draw(k),10100)}}
-function blockId(k){blocked.add(k);save("zblock",[...blocked]);dropPeer(k);const o=others[k];if(o)o.mk.setOpacity(0)}
-$("unblock").onclick=()=>{blocked.clear();save("zblock",[]);for(const k in others)draw(k);$("top").textContent="تم إلغاء الحظر ✅"};
+const blockedN=load("zblockn",{});
+function blockId(k){blocked.add(k);save("zblock",[...blocked]);const o=others[k];if(o&&o.p&&o.p.n){blockedN[k]=String(o.p.n).slice(0,20);save("zblockn",blockedN)}dropPeer(k);if(o)o.mk.setOpacity(0)}
+/* قائمة المحظورين: يظهر اسم كل محظور مع زر إلغاء حظر فردي (الأسماء القديمة تُجلب من الخادم) */
+function unblockOne(k){blocked.delete(k);save("zblock",[...blocked]);delete blockedN[k];save("zblockn",blockedN);const o=others[k];
+ if(o){o.mk.setOpacity(1);draw(k)}else if(db)db.ref("players/"+k).once("value").then(s=>{const p=s.val();if(p)upsert(k,p)}).catch(()=>{})}
+function openBlocked(){const old=document.getElementById("zblk");if(old)old.remove();$("opts").hidden=true;
+ const w=document.createElement("div");w.id="zblk";w.style.cssText="position:fixed;inset:0;z-index:3000;background:#000c;display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl";
+ const bx=document.createElement("div");bx.style.cssText="background:#10202c;border:1px solid #ffd23f66;border-radius:14px;padding:14px;width:min(92vw,380px);max-height:80vh;overflow:auto;color:#fff;font-family:Tahoma,sans-serif;text-align:center";
+ const mkb=(t,f,c)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;if(c)b.style.cssText=c;return b};
+ const h=document.createElement("h3");h.textContent="🚫 المحظورون";h.style.margin="0 0 10px";bx.append(h);
+ const box=document.createElement("div");bx.append(box);
+ const draw2=()=>{box.textContent="";const ls=[...blocked];
+  if(!ls.length){const e=document.createElement("div");e.textContent="لا يوجد أحد محظور ✅";e.style.cssText="opacity:.8;padding:10px";box.append(e);return}
+  ls.forEach(k=>{const r=document.createElement("div");r.style.cssText="display:flex;align-items:center;gap:8px;background:#0004;border-radius:10px;padding:6px 8px;margin:5px 0;text-align:right";
+   const nm=document.createElement("span");nm.style.cssText="flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+   const known=blockedN[k]||(others[k]&&others[k].p&&others[k].p.n);nm.textContent=known?String(known).slice(0,20):"لاعب محظور";
+   if(!known&&db)db.ref("accounts/"+k+"/n").once("value").then(s=>{const v=s.val();if(typeof v==="string"&&v){blockedN[k]=v.slice(0,20);save("zblockn",blockedN);nm.textContent=blockedN[k]}}).catch(()=>{});
+   r.append(nm,mkb("🔓 إلغاء الحظر",()=>{unblockOne(k);toast("🔓 أُلغي حظر "+nm.textContent);draw2()},"padding:6px 10px"));box.append(r)});
+  box.append(mkb("🔓 إلغاء حظر الجميع",()=>{[...blocked].forEach(unblockOne);draw2();toast("تم إلغاء الحظر عن الجميع ✅")},"margin-top:8px;padding:7px 12px"))};
+ draw2();const cl=mkb("إغلاق",()=>w.remove(),"margin-top:10px;padding:8px 18px");bx.append(cl);w.append(bx);w.onclick=e=>{if(e.target===w)w.remove()};document.body.append(w)}
+$("unblock").onclick=openBlocked;
+
 
 /* ===== بدء اللعبة ===== */
 async function sharedPlaces(){const d=getDB();if(!d)return[];try{const v=(await lim(d.ref("roads/p").once("value"),15000)).val();const a=v?JSON.parse(v):[];return a.filter(p=>Array.isArray(p)&&p.length==3&&typeof p[1]=="number"&&typeof p[2]=="number").map(p=>[String(p[0]).slice(0,60),p[1],p[2]])}catch(e){return[]}}
@@ -3703,6 +3734,18 @@ body.q-low .zvb,body.q-low .zvring{display:none}
  btn.onclick=()=>{setQ(Q[(Q.indexOf(q)+1)%Q.length],1);toast("🎨 جودة الغرافيك: "+QN[q])};
  const nt=document.createElement("div");nt.className="note";nt.textContent="قصوى: أعلى حدّة ودقة وأضواء · مرتفعة: أضواء وجزيئات وألوان أغنى · متوسطة: أخف · اقتصادية: بلا مؤثرات لتوفير البطارية. تنخفض الجودة تلقائياً إن بطؤ الجهاز.";
  opts.insertBefore(btn,document.getElementById("close"));opts.insertBefore(nt,document.getElementById("close"));
+  /* ===== 🎚️ تباين وحدّة الخريطة: «أقصى» افتراضياً على كامل الخريطة (تُحفظ في الجهاز) ===== */
+  {const CL=["عادي","عالٍ","أعلى","أقصى"],SL=["عادية","عالية","أعلى","أقصى"],SA=[.15,.4,.65,.85],EA=[0,.35,.65,.9],gv=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:Math.max(0,Math.min(3,+v||0))}catch(e){return d}};
+   let ci=gv("zctr3",3),si=gv("zshp3",3);window.ZSHARP=()=>b.classList.contains("q-low")?0:SA[si];window.ZENH=()=>b.classList.contains("q-low")?0:EA[ci];
+   const st=document.createElement("style");st.id="zctrs";document.head.append(st);const c1=document.createElement("button"),c2=document.createElement("button");
+   const apply=()=>{const base=q==="low"?"":q==="mid"?"saturate(1.1) contrast(1.04)":"saturate(1.26) contrast(1.13) brightness(1.02)";
+    const cf=[base,"saturate(1.32) contrast(1.18) brightness(1.02)","saturate(1.5) contrast(1.34) brightness(1.04)","saturate(1.68) contrast(1.5) brightness(1.05)"][ci];
+    st.textContent="body #map:not(.meetMode) .leaflet-tile-pane{filter:"+(cf||"none")+" !important}#map .leaflet-tile{image-rendering:auto!important;backface-visibility:hidden}#miniMapCanvas .leaflet-tile{filter:saturate(1.45) contrast(1.3)!important}";
+    c1.textContent="🎚️ تباين الخريطة: "+CL[ci];c2.textContent="🔪 حدّة الخريطة: "+SL[si]};
+   c1.onclick=()=>{ci=(ci+1)%4;try{localStorage.setItem("zctr3",ci)}catch(e){}apply();try{satLayer.redraw()}catch(e){}toast("🎚️ تباين الخريطة: "+CL[ci])};
+   c2.onclick=()=>{si=(si+1)%4;try{localStorage.setItem("zshp3",si)}catch(e){}apply();try{satLayer.redraw()}catch(e){}toast("🔪 حدّة الخريطة: "+SL[si])};
+   opts.insertBefore(c1,document.getElementById("close"));opts.insertBefore(c2,document.getElementById("close"));
+   apply();new MutationObserver(apply).observe(b,{attributes:true,attributeFilter:["class"]})}
  addEventListener("resize",()=>{size();mkP()});addEventListener("orientationchange",()=>setTimeout(()=>{size();mkP()},350));
  /* درج الأزرار */
  const bar=document.getElementById("bar"),hd=document.createElement("button");hd.id="zbh";hd.type="button";hd.textContent="›";hd.setAttribute("aria-label","القائمة");document.body.append(hd);
