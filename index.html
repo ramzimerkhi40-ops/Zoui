@@ -6,6 +6,7 @@
 <title>مدينة زوي</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <style>
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overscroll-behavior:none}
@@ -199,6 +200,14 @@ label{display:block;margin:8px}
 #meetPanel small{display:block;color:#c6d7e5;font-size:11px;margin-top:3px}
 @keyframes meetIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 .meet-bubble{display:inline-flex;align-items:center;justify-content:center;margin-right:6px;width:28px;height:28px;border-radius:50%;background:#ffd23f;color:#15202b;border:2px solid white;font-size:16px;box-shadow:0 2px 9px #0009;cursor:pointer;pointer-events:auto}
+
+
+/* True real-time 3D human model canvas */
+.walkchar.z3real{width:64px;height:96px;filter:drop-shadow(0 3px 3px #0009)}
+.walkchar.z3real .z3canvas{position:absolute;inset:0;width:64px;height:96px;display:block;pointer-events:none}
+.walkchar.z3real .zph{top:-25px;z-index:8}
+.walkchar.z3real .zhp{bottom:-12px;z-index:7}
+.walkchar.z3real.off{filter:grayscale(.35) drop-shadow(0 2px 2px #0008)}
 
 </style>
 </head>
@@ -467,7 +476,7 @@ function zVest(n){const C={1:["#9aa0a6","#5c6166"],2:["#f4c20d","#b8860b"],3:["#
  if(n==2)x+='<path d="M13.6 36H30.4M13.5 41H30.5" stroke="#222" stroke-width="1.4"/><path d="M19 28.6L22 33L25 28.6" stroke="#b8860b" fill="none" stroke-width=".8"/>';
  if(n==3)x+='<path d="M13.4 42.4H30.6V45H13.4Z" fill="#006a4e"/><path d="M18.6 28.4L22 33.4L25.4 28.4" stroke="#fff" fill="none" stroke-width="1"/><text x="22" y="41" font-size="9" font-weight="700" fill="#fff" stroke="#ffd23f" stroke-width=".3" text-anchor="middle" font-family="Arial,sans-serif">7</text>';
  return x}
-function buildChar(p,cls,on){
+function buildCharFallback(p,cls,on){
  const g=p.g===1?1:0,lv=cls==="me"?((window.zouiLevel&&window.zouiLevel())||1):(p.lv||0);
  const outfit=lv>=FIT_LV?Math.max(0,Math.min(4,p.o|0)):0;
  const skin=SKINS[(p.k>=0&&p.k<=5)?p.k|0:1]||SKINS[1];
@@ -524,9 +533,67 @@ function buildChar(p,cls,on){
  if(p.hs>0){const hs=document.createElement("div");hs.className="zhs";hs.textContent="🏥 إنعاش";a.append(hs)}
  return a;
 }
+
+/* ===== شخصية بشرية ثلاثية الأبعاد فعلية عبر WebGL / Three.js =====
+   الخريطة وLeaflet وإحداثيات اللاعبين وFirebase تبقى كما هي. */
+const Z3_AVATARS=new Set();
+let Z3_TICK=0;
+function z3Mat(color,rough=.78,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
+function z3Mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m}
+function z3Capsule(radius,length,mat,parent,x,y,z){const g=new THREE.CapsuleGeometry(radius,length,4,8);return z3Mesh(g,mat,parent,x,y,z)}
+function buildChar(p,cls,on){
+ if(!window.THREE||!THREE.WebGLRenderer)return buildCharFallback(p,cls,on);
+ const g=p.g===1?1:0,lv=cls==='me'?((window.zouiLevel&&window.zouiLevel())||1):(p.lv||0),outfit=lv>=FIT_LV?Math.max(0,Math.min(4,p.o|0)):0;
+ const skin=SKINS[(p.k>=0&&p.k<=5)?p.k|0:1],hairColor=g?'#241a16':'#211812';
+ const palette=g?[['#263b55','#172536','#f1f3f5'],['#eee8dc','#d3c8b6','#8a5b31'],['#b92331','#7d1723','#e7c43b'],['#655078','#40304d','#d8c6a7'],['#168d88','#0b625e','#e7eeee']]:[['#254b78','#142d4c','#f2f3f6'],['#e8e2d6','#bdb4a4','#83552f'],['#087c43','#07532e','#f4f4f4'],['#202631','#10151c','#c9cdd3'],['#334e78','#1b2a43','#d4d9df']];
+ const C=palette[outfit],a=document.createElement('div');a.className='walkchar human3d z3real'+(on===null?'':on?' on':' off')+(cls==='me'?' mine':'');
+ a.style.setProperty('--dl',(-Math.random()*5).toFixed(2)+'s');if(p.v&&on)a.classList.add('talk');
+ const cv=document.createElement('canvas');cv.className='z3canvas';cv.width=128;cv.height=192;cv.setAttribute('aria-hidden','true');a.append(cv);
+ const renderer=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.setSize(128,192,false);renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
+ const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(29,64/96,.1,30);camera.position.set(0,2.05,5.9);camera.lookAt(0,1.08,0);
+ scene.add(new THREE.HemisphereLight(0xeaf2ff,0x514033,2.0));const key=new THREE.DirectionalLight(0xffe1c1,3.1);key.position.set(-3.5,5,4);scene.add(key);const fill=new THREE.DirectionalLight(0x9bbcff,1.1);fill.position.set(3,2,2);scene.add(fill);const rim=new THREE.DirectionalLight(0xffffff,1.4);rim.position.set(0,3,-3);scene.add(rim);
+ const root=new THREE.Group();scene.add(root);
+ const mats={skin:z3Mat(skin,.82),skinHi:z3Mat('#f0c4a2',.8),hair:z3Mat(hairColor,.92),shirt:z3Mat(C[0],.88),shirtDark:z3Mat(C[1],.9),trim:z3Mat(C[2],.55),pants:z3Mat(outfit===1?'#34343a':'#202b3b',.95),shoe:z3Mat('#10151b',.65),sole:z3Mat('#d7dce1',.75),white:z3Mat('#f5f2e9',.4),eye:z3Mat('#211812',.35),iris:z3Mat('#68452e',.4),metal:z3Mat('#b9c5d1',.25,.65)};
+ // Ground shadow and foot contact
+ const sh=z3Mesh(new THREE.CircleGeometry(.43,24),new THREE.MeshBasicMaterial({color:0x080b10,transparent:true,opacity:.34,depthWrite:false}),root,0,.012,0);sh.rotation.x=-Math.PI/2;sh.scale.set(1,.48,1);
+ // Legs: articulated hip groups
+ function makeLeg(x){const hip=new THREE.Group();hip.position.set(x,.91,0);root.add(hip);z3Capsule(.105,.48,mats.pants,hip,0,-.31,0);z3Mesh(new THREE.SphereGeometry(.112,12,10),mats.pants,hip,0,-.57,0);const shoe=z3Mesh(new THREE.BoxGeometry(.23,.13,.39),mats.shoe,hip,0,-.68,.105);shoe.rotation.x=-.04;z3Mesh(new THREE.BoxGeometry(.23,.035,.39),mats.sole,hip,0,-.748,.105);return hip}
+ const legL=makeLeg(-.145),legR=makeLeg(.145);
+ // Torso and neck
+ z3Capsule(.235,.52,mats.shirt,root,0,1.28,0);
+ const chest=z3Mesh(new THREE.SphereGeometry(.245,20,16),mats.shirt,root,0,1.49,0);chest.scale.set(1,.72,.68);
+ z3Capsule(.075,.12,mats.skin,root,0,1.72,0);
+ // Shoulder and articulated arms
+ function makeArm(x,side){const arm=new THREE.Group();arm.position.set(x,1.57,0);root.add(arm);const upper=z3Capsule(.075,.27,mats.shirt,arm,0,-.18,0);upper.rotation.z=side*.12;z3Mesh(new THREE.SphereGeometry(.078,12,10),mats.shirt,arm,0,-.35,0);z3Capsule(.061,.25,mats.skin,arm,0,-.53,.005);z3Mesh(new THREE.SphereGeometry(.065,12,10),mats.skin,arm,0,-.69,.015);return arm}
+ const armL=makeArm(-.255,-1),armR=makeArm(.255,1);
+ // Head with ears, facial features, nose, brows and hair cap
+ const head=new THREE.Group();head.position.set(0,1.99,.015);root.add(head);
+ const skull=z3Mesh(new THREE.SphereGeometry(.235,24,20),mats.skin,head,0,0,0);skull.scale.set(.83,1.05,.78);
+ for(const x of [-1,1]){const ear=z3Mesh(new THREE.SphereGeometry(.068,12,10),mats.skin,head,x*.19,-.015,0);ear.scale.set(.62,.9,.6);const eyeWhite=z3Mesh(new THREE.SphereGeometry(.043,12,10),mats.white,head,x*.083,.035,.177);eyeWhite.scale.set(1,.72,.55);z3Mesh(new THREE.SphereGeometry(.023,10,8),mats.iris,head,x*.083,.035,.201);z3Mesh(new THREE.SphereGeometry(.012,8,8),mats.eye,head,x*.083,.035,.215);const brow=z3Mesh(new THREE.CapsuleGeometry(.012,.065,3,6),mats.hair,head,x*.083,.092,.18);brow.rotation.z=x*.12;}
+ const nose=z3Mesh(new THREE.SphereGeometry(.035,12,10),mats.skinHi,head,0,-.035,.195);nose.scale.set(.65,.8,.65);
+ const mouth=z3Mesh(new THREE.BoxGeometry(.075,.012,.012),z3Mat('#713b35',.9),head,0,-.105,.178);
+ const hair=z3Mesh(new THREE.SphereGeometry(.239,20,16),mats.hair,head,0,.105,-.015);hair.scale.set(.87,.48,.84);
+ // Hairline fringe
+ const fringe=z3Mesh(new THREE.BoxGeometry(.27,.075,.09),mats.hair,head,0,.105,.16);fringe.rotation.z=.03;
+ // Small clothing details, collar and seams
+ const collar=z3Mesh(new THREE.ConeGeometry(.105,.12,4),mats.trim,root,0,1.65,.19);collar.rotation.z=Math.PI;
+ z3Mesh(new THREE.BoxGeometry(.018,.42,.012),mats.trim,root,0,1.34,.224);
+ if(outfit===2&&!g){const number=z3Mesh(new THREE.BoxGeometry(.15,.19,.012),mats.shirtDark,root,0,1.34,.23);number.material=mats.shirtDark;}
+ if(p.vs>0){const vest=z3Mesh(new THREE.BoxGeometry(.34,.48,.025),z3Mat(p.vs===1?'#aeb7c0':p.vs===2?'#e8b526':'#c51e35',.65),root,0,1.34,.22);vest.material.transparent=true;vest.material.opacity=.52;}
+ // subtle floor-contact highlight
+ const ph=z3Mesh(new THREE.RingGeometry(.35,.39,28),new THREE.MeshBasicMaterial({color:on===false?0xff9f1c:0x38e66b,transparent:true,opacity:.7,side:THREE.DoubleSide}),root,0,.018,0);ph.rotation.x=-Math.PI/2;
+ const rec={renderer,scene,camera,root,legL,legR,armL,armR,head,shadow:sh,phase:Math.random()*6.28,walking:false,dead:false};a._z3d=rec;Z3_AVATARS.add(rec);renderer.render(scene,camera);
+ if(okPh(p.ph)){const zp=document.createElement('div');zp.className='zph';const im=document.createElement('img');im.src=p.ph;im.alt='صورة اللاعب';zp.append(im);a.append(zp)}
+ if(p.mh>0){const hb=document.createElement('div');hb.className='zhp';hb.innerHTML='<u><i style="width:'+Math.max(0,Math.min(100,100*(p.hp==null?p.mh:p.hp)/p.mh))+'%"></i></u>'+(p.vs?'<s>🛡️</s>':'');a.append(hb)}
+ if(p.hs>0){const hs=document.createElement('div');hs.className='zhs';hs.textContent='🏥 إنعاش';a.append(hs)}
+ return a;
+}
+// One lightweight shared animation loop; no Firebase writes and no map work is performed here.
+if(!window.__z3AvatarLoop){window.__z3AvatarLoop=1;setInterval(()=>{const t=performance.now()*.001;for(const r of Z3_AVATARS){if(!r.renderer||!r.renderer.domElement.isConnected){try{r.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});r.renderer.dispose();r.renderer.forceContextLoss()}catch(e){}Z3_AVATARS.delete(r);continue}const moving=!!r.walking,speed=moving?10:1.4;r.phase+=.045*speed;const swing=moving?Math.sin(r.phase)*.48:Math.sin(t*.8+r.phase)*.025;r.legL.rotation.x=swing;r.legR.rotation.x=-swing;r.armL.rotation.x=-swing*.72;r.armR.rotation.x=swing*.72;r.root.position.y=moving?Math.abs(Math.sin(r.phase*2))*.035:Math.sin(t*1.3+r.phase)*.009;r.head.rotation.y=Math.sin(t*.7+r.phase)*.035;r.renderer.render(r.scene,r.camera)}},42)}
+
 /* يضبط حركة الشخصية: مشي/جري/طيران/جلوس. كل شيء عبر CSS (transform/opacity) فقط */
 function animChar(el,walk,sp,run,vx,fly,sit){
- if(!el)return;const c=el.classList,st=el.style,s=el._s||(el._s={});
+ if(!el)return;const c=el.classList,st=el.style,s=el._s||(el._s={});if(el._z3d){el._z3d.walking=!!walk;if(Math.abs(vx)>.15)el._z3d.root.rotation.y=vx<0?-.42:.42;else if(!walk)el._z3d.root.rotation.y=0;}
  c.toggle("walking",walk);c.toggle("fast",walk&&(run||sp>=1.3));c.toggle("fly",!!fly);c.toggle("sit",!!sit&&!walk&&!fly);
  if(s.sp!==sp){s.sp=sp;st.setProperty("--spd",sp)}
  const am=run?"36deg":"24deg";if(s.am!==am){s.am=am;st.setProperty("--amp",am);st.setProperty("--bob",run?"3px":"2px")}
