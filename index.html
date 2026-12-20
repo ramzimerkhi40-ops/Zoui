@@ -2665,8 +2665,8 @@ function zHospSync(){try{const p=places.find(q=>q&&/(مستشف[ىي]|مشف[ى�
   d.ref("catches/"+me).on("child_added",s=>{const v=s.val(),a=String(s.key);if(!v||sv()-(+v.t||0)>864e5){s.ref.remove().catch(()=>{});return}
    const amt=Math.floor(Math.min(50,bal())/5)*5;if(amt>0){E.s+=amt;saveE();pushE()}
    const nm=String(v.n||"لاعب").slice(0,14),fresh=sv()-(+v.t||0)<DRAG_MS-8000&&!ZG.dead&&!ZG.hs&&!ZG.dragged&&!ZG.drag;
-   if(!fresh){zSettle(a,amt);toast("🐕 كلب "+nm+" أمسك بك"+(amt?" وأخذ "+amt+" 🪙":""));return}
-   ZG.dragged={a,t:+v.t,loot:amt,n:nm,fx:sv()};ZG.frz=1;setFx("😡😭");toast("🐕 كلب "+nm+" أمسك بك وسيجرّك دقيقة!"+(amt?" خسرت "+amt+" 🪙":""))});
+   if(!fresh){zSettle(a,amt);toast("🐕 كلب "+nm+" أمسك بك"+(amt?" وأخذ "+amt+" 🪙":""));try{zDuelScene("cat",{n:nm,l:amt})}catch(e){}return}
+   ZG.dragged={a,t:+v.t,loot:amt,n:nm,fx:sv()};ZG.frz=1;setFx("😡😭");toast("🐕 كلب "+nm+" أمسك بك وسيجرّك دقيقة!"+(amt?" خسرت "+amt+" 🪙":""));try{zDuelScene("cat",{n:nm,l:amt})}catch(e){}});
   d.ref("cack/"+me).on("child_added",s=>{const v=s.val();s.ref.remove().catch(()=>{});if(!v)return;const a=Math.max(0,Math.min(10,+v.a||0))*5;
    if(a>0)addCoins(a,"أمسك كلبك "+String(v.n||"لاعب").slice(0,14));else toast("🤚 أمسك كلبك "+String(v.n||"لاعب").slice(0,14)+" لكن جيبه فارغ")});
   d.ref("hits/"+me).on("child_added",s=>{const v=s.val();s.ref.remove().catch(()=>{});if(v&&sv()-(+v.t||0)<864e5)zHit(v)})}
@@ -2720,7 +2720,7 @@ function zHospSync(){try{const p=places.find(q=>q&&/(مستشف[ىي]|مشف[ى�
   if(zTerrorGuard(k,()=>zCatch(k)))return;
   const u={},C=ZG.C;u["dcat/"+id+"/c0"]=TS();for(let i=1;i<5;i++)u["dcat/"+id+"/c"+i]=C["c"+(i-1)]||null;
   u["catches/"+k+"/"+id]={f:id,n:String(prof.n).slice(0,20),t:TS()};
-  db.ref().update(u).then(()=>{atk={p:[o.cx,o.cy],u:Date.now()+1600};ZG.drag={k,tS:sv(),n:String(o.p.n||"لاعب").slice(0,14),fx:sv()};setFx("🤚⛓️");zDragHud();toast("🤚 كلبك أمسك "+String(o.p.n||"لاعب").slice(0,14)+" — جرّه دقيقة!")}).catch(()=>toast("رفض الخادم الإمساك (قيود الوقت)"))}
+  db.ref().update(u).then(()=>{atk={p:[o.cx,o.cy],u:Date.now()+1600};ZG.drag={k,tS:sv(),n:String(o.p.n||"لاعب").slice(0,14),fx:sv()};setFx("🤚⛓️");zDragHud();toast("🤚 كلبك أمسك "+String(o.p.n||"لاعب").slice(0,14)+" — جرّه دقيقة!");try{zDuelScene("cok",{n:String(o.p.n||"لاعب").slice(0,14)})}catch(e){}}).catch(()=>toast("رفض الخادم الإمساك (قيود الوقت)"))}
  function zUp(nx){const p=UPP[nx];if(ZG.lv+1!==nx||ZG.g<p){toast(ZG.g<p?"💎 رصيدك لا يكفي":"رقِّ المستوى التالي فقط");return}
   const u={};u["gems/"+id]=ZG.g-p;u["dlv/"+id]=nx;db.ref().update(u).then(()=>toast("⬆️ ارتقى كلبك للمستوى "+nx)).catch(()=>toast("تعذّرت الترقية"))}
  function zUpRow(b,again){if(!ZG.gi.dog)return;const lv=ZG.lv,nx=lv+1,r=mk("div",ROW);r.append(mk("span","font-size:24px;width:34px;text-align:center","⬆️"),mk("span","flex:1;font-size:14px","مستوى الكلب "+lv+" · إمساك "+MAXC[lv]+"/يوم"+(lv>=3?" · تبريد 7د":"")));
@@ -2732,7 +2732,7 @@ function zHospSync(){try{const p=places.find(q=>q&&/(مستشف[ىي]|مشف[ى�
   if(zTerrorGuard(k,()=>zAttack(k,force)))return;
   const dm=DMGL[ZG.lv]||DMG,u={};lastAtkTo[k]=Date.now();u["dogs/"+id+"/a"]=TS();u["dogs/"+id+"/b"]=ZG.D.a||null;u["dogs/"+id+"/h"]=k;
   u["hits/"+k+"/"+id]={f:id,n:String(prof.n).slice(0,20),t:TS(),d:dm};if(!ZG.gi.dog)u["trial/"+id+"/da"]=1;
-  db.ref().update(u).then(()=>{atk={p:[o.cx,o.cy],u:Date.now()+1600};zBark();zBarkFx("me");toast("🐕 كلبك هاجم "+String(o.p.n||"لاعب").slice(0,14)+"! (ضرر "+dm+")")}).catch(()=>{delete lastAtkTo[k];toast("رفض الخادم الهجوم (قيود الوقت أو الضرر)")})}
+  db.ref().update(u).then(()=>{atk={p:[o.cx,o.cy],u:Date.now()+1600};zBark();zBarkFx("me");toast("🐕 كلبك هاجم "+String(o.p.n||"لاعب").slice(0,14)+"! (ضرر "+dm+")");if(!force){try{zDuelScene("bok",{n:String(o.p.n||"لاعب").slice(0,14),d:dm})}catch(e){}}}).catch(()=>{delete lastAtkTo[k];toast("رفض الخادم الهجوم (قيود الوقت أو الضرر)")})}
  window.ZGcard=k=>{const cb=document.querySelector("#pcard .pcb");if(!cb)return;let b=cb.querySelector(".zatk"),c=cb.querySelector(".zcat");
   if(!zHasDog()){if(b)b.remove();if(c)c.remove();return}
   const pb=document.getElementById("pcblock");
@@ -2743,7 +2743,8 @@ function zHospSync(){try{const p=places.find(q=>q&&/(مستشف[ىي]|مشف[ى�
    c.textContent=oc?"⏳ "+zF(R.w)+" · إمساك "+R.left+"/"+R.m:"🤚 إمساك (🐕 مستوى "+ZG.lv+" · "+R.left+"/"+R.m+")";c.style.opacity=oc?".5":"1"};
   upd();window.zAtI=setInterval(()=>{if(document.getElementById("pcard").hidden)clearInterval(window.zAtI);else upd()},1000)};
  /* ===== ⚔️ مشاهد مواجهة الكلاب: هجوم · فوز · خسارة · تعادل (صور ./zoui/ + صوت مرعب + تهدئة) ===== */
- const DUEL={atk:{f:"attack_alert.jpg",e:"🐕💢",c:"#ff3b30",t:"⚠️ تحذير! كلب يهاجمك"},win:{f:"dog_win.jpg",e:"🏆",c:"#2ecc40",t:"🏆 فاز كلبك!"},lose:{f:"dog_lose.jpg",e:"😵",c:"#9aa0a6",t:"💔 خسر كلبك"},draw:{f:"dog_draw.jpg",e:"🤝",c:"#ffd23f",t:"🤝 تعادل!"}};
+ const DUEL={atk:{f:"attack_alert.jpg",e:"🐕💢",c:"#ff3b30",t:"⚠️ تحذير! كلب يهاجمك"},win:{f:"dog_win.jpg",e:"🏆",c:"#2ecc40",t:"🏆 فاز كلبك!"},lose:{f:"dog_lose.jpg",e:"😵",c:"#9aa0a6",t:"💔 خسر كلبك"},draw:{f:"dog_draw.jpg",e:"🤝",c:"#ffd23f",t:"🤝 تعادل!"},cat:{f:"attack_alert.jpg",e:"🐕⛓️",c:"#ff3b30",t:"🐕 كلب يمسك بك!"},cok:{f:"dog_win.jpg",e:"🤚",c:"#2ecc40",t:"🏆 أمسك كلبك به!"},bok:{f:"dog_win.jpg",e:"🐕💥",c:"#2ecc40",t:"🐕 كلبك ينقضّ!"}};
+setTimeout(()=>{try{Object.keys(DUEL).forEach(k=>{const i=new Image();i.decoding="async";i.onerror=()=>{i.onerror=null;i.src=DUEL[k].f};i.src=zImg(DUEL[k].f)})}catch(e){}},2500);/* تحميل مسبق لتظهر اللوحات فوراً */
  const DUEL_SND="dog_scary.mp3",CALM_MS=12e5,lastAtkTo={},resShown={},doneR={};
  let calmU=0,calmLoaded=0,duelEl=null,duelAud=null,duelAudBad=0,duelTO=0;
  function zCalmLeft(){if(!calmLoaded&&id){calmLoaded=1;try{calmU=Math.max(calmU,+localStorage.getItem("zcalm_"+id)||0)}catch(e){}}return Math.max(0,calmU-Date.now())}
@@ -2781,15 +2782,15 @@ function zHospSync(){try{const p=places.find(q=>q&&/(مستشف[ىي]|مشف[ى�
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const root=el("div");root.id="zduel";root.className="k-"+kind;const box=el("div","zdc");box.style.setProperty("--g",K.c);
   const fr=el("div","zdf"),em=el("div","zde",K.e),im=new Image();im.alt="";im.onload=()=>{im.classList.add("ok");em.style.display="none"};im.onerror=()=>{if(!im._r){im._r=1;im.src=K.f}else im.remove()};fr.append(em,im);im.src=zImg(K.f);
-  const L1=kind==="atk"?"المهاجم: "+o.n+" · الضرر: -"+o.d:kind==="win"?"كلبك تغلّب على كلب "+o.n:kind==="lose"?"كلب "+o.n+" تغلّب على كلبك":"كلبك وكلب "+o.n+" متكافئان";
-  const L2=kind==="atk"?"دمك "+ZG.hp+"/"+ZG.mh:kind==="win"?"وسيردّ كلبك عليه الآن ⚔️":kind==="lose"?(o.d?"أصبتَ بضرر -"+o.d+" · دمك "+ZG.hp+"/"+ZG.mh+" · ":"")+"دخلتَ فترة تهدئة "+Math.round(CALM_MS/6e4)+" دقيقة":"خسر الطرفان ودخلتما فترة تهدئة "+Math.round(CALM_MS/6e4)+" دقيقة";
+  const L1=kind==="cat"?"الممسِك: "+o.n:kind==="cok"?"كلبك أمسك "+o.n:kind==="bok"?"كلبك هاجم "+o.n+(o.d?" · الضرر: -"+o.d:""):kind==="atk"?"المهاجم: "+o.n+" · الضرر: -"+o.d:kind==="win"?"كلبك تغلّب على كلب "+o.n:kind==="lose"?"كلب "+o.n+" تغلّب على كلبك":"كلبك وكلب "+o.n+" متكافئان";
+  const L2=kind==="cat"?"سيجرّك دقيقة"+(o.l?" · خسرت "+o.l+" 🪙":""):kind==="cok"?"جرّه دقيقة كاملة 🤚⛓️":kind==="bok"?"بانتظار النتيجة…":kind==="atk"?"دمك "+ZG.hp+"/"+ZG.mh:kind==="win"?"وسيردّ كلبك عليه الآن ⚔️":kind==="lose"?(o.d?"أصبتَ بضرر -"+o.d+" · دمك "+ZG.hp+"/"+ZG.mh+" · ":"")+"دخلتَ فترة تهدئة "+Math.round(CALM_MS/6e4)+" دقيقة":"خسر الطرفان ودخلتما فترة تهدئة "+Math.round(CALM_MS/6e4)+" دقيقة";
   const p=el("p",null,L1),s=el("small",null,L2),row=el("div","zdr");
   if(kind==="atk"){const d=el("button","d","🛡️ دفاع عن النفس"),a=el("button","a","⚔️ هجوم مضاد");
    d.onclick=()=>{zDuelClose();toast("🛡️ ثبتَّ مكانك وتحمّلت الهجوم")};
    if(!zHasDog())a.disabled=true;a.onclick=()=>{zDuelClose();zAttack(o.a,true)};row.append(d,a)}
   else{const b=el("button","o","👍 حسناً"),sh=el("button","d","📸 لقطة");b.onclick=zDuelClose;sh.onclick=()=>zShare(kind,{opp:o.n});row.append(sh,b)}
   box.append(el("h2",null,K.t),fr,p,s,row);root.append(box);document.body.append(root);duelEl=root;
-  duelTO=setTimeout(zDuelClose,kind==="atk"?15000:10000);zDuelSound(kind==="win"?.7:1);try{invDone()}catch(e){}try{if(kind!=="atk"){chAdd("duel",1);wkAdd(kind==="win"?15:kind==="draw"?5:2)}}catch(e){}}catch(e){}}
+  duelTO=setTimeout(zDuelClose,kind==="atk"?15000:10000);zDuelSound(kind==="win"||kind==="cok"||kind==="bok"?.7:1);try{invDone()}catch(e){}try{if(kind==="win"||kind==="lose"||kind==="draw"){chAdd("duel",1);wkAdd(kind==="win"?15:kind==="draw"?5:2)}}catch(e){}}catch(e){}}
  function zSend(k,to,m){try{if(db)db.ref("chat").push({i:id,n:String(nick).slice(0,20),m:String(m).slice(0,120),t:TS(),k:k,to:to}).catch(()=>{})}catch(e){}}
  /* استقبال نتيجة المواجهة من الخصم (فقط لمن هاجم هو قبل لحظات) */
  const _amD=addMsg;
