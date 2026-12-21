@@ -4934,5 +4934,184 @@ setInterval(()=>{try{
 }catch(e){}})();
 
 </script>
+<script>
+/* ===== تحسين بصري للطرق (2D) فوق الخريطة الأصلية — لا يغيّر أي مسار ===== */
+(function(){try{
+if(typeof L==="undefined")return;
+const G=f=>{try{return f()}catch(e){return undefined}};
+const KEY="zroadfx_off";
+let enabled=true;try{enabled=localStorage.getItem(KEY)!=="1"}catch(e){}
+const ASPH_M=4.4, WALK_M=1.1;          /* عرض الإسفلت والرصيف بالأمتار */
+const MINZ=16, ZEBRA_Z=18, SIGN_Z=18;
+const COS=Math.PI/180;
+let built=-1,lines=[],junc=[];
+
+function hash(a,b){return(((a*73856093)^(b*19349663))>>>0)}
+function build(){
+ const rl=G(()=>roadLines)||[];lines=[];junc=[];const cnt=new Map();
+ const key=(la,ln)=>Math.round(la*1e5)+","+Math.round(ln*1e5);
+ for(const ln of rl){
+  if(!ln||ln.length<2)continue;
+  let a=90,b=-90,c=180,d=-180;
+  for(const p of ln){const la=p[1],lo=p[0];if(la<a)a=la;if(la>b)b=la;if(lo<c)c=lo;if(lo>d)d=lo}
+  lines.push({p:ln,b:[a,c,b,d]});
+  for(let i=0;i<ln.length;i++){
+   const k=key(ln[i][1],ln[i][0]);let e=cnt.get(k);
+   if(!e){e={la:ln[i][1],ln:ln[i][0],arms:[]};cnt.set(k,e)}
+   if(i>0)e.arms.push([ln[i-1][1],ln[i-1][0]]);
+   if(i<ln.length-1)e.arms.push([ln[i+1][1],ln[i+1][0]]);
+  }
+ }
+ /* تقاطعات T: نهاية خط تقع على جسم خط آخر دون عقدة مشتركة */
+ try{
+  const CELL=.0004,cell=new Map(),ck=(a,b)=>a+"|"+b;
+  rl.forEach((ln,li)=>{if(!ln||ln.length<2)return;for(let i=1;i<ln.length;i++){
+   const a=ln[i-1],b=ln[i],x0=Math.floor(Math.min(a[0],b[0])/CELL),x1=Math.floor(Math.max(a[0],b[0])/CELL),y0=Math.floor(Math.min(a[1],b[1])/CELL),y1=Math.floor(Math.max(a[1],b[1])/CELL);
+   if((x1-x0+1)*(y1-y0+1)>25)continue;
+   for(let cx=x0;cx<=x1;cx++)for(let cy=y0;cy<=y1;cy++){const k=ck(cx,cy);let arr=cell.get(k);if(!arr){arr=[];cell.set(k,arr)}arr.push([li,a,b])}}});
+  rl.forEach((ln,li)=>{
+   if(!ln||ln.length<2)return;
+   for(const ei of [0,ln.length-1]){
+    const p=ln[ei],k0=key(p[1],p[0]),ex=cnt.get(k0);if(ex&&ex.arms.length>=3)continue;
+    const cs2=Math.cos(p[1]*COS),cx=Math.floor(p[0]/CELL),cy=Math.floor(p[1]/CELL);let best=null,bd=2.4;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const arr=cell.get(ck(cx+dx,cy+dy));if(!arr)continue;
+     for(const s of arr){if(s[0]===li)continue;
+      const ax=(s[1][0]-p[0])*111320*cs2,ay=(s[1][1]-p[1])*111320,bx=(s[2][0]-p[0])*111320*cs2,by=(s[2][1]-p[1])*111320;
+      const vx=bx-ax,vy=by-ay,l2=vx*vx+vy*vy;if(l2<.01)continue;let t=-(ax*vx+ay*vy)/l2;t=Math.max(0,Math.min(1,t));
+      const d=Math.hypot(ax+vx*t,ay+vy*t);if(d<bd){bd=d;best=s}}}
+    if(best){
+     const nb=ei===0?ln[1]:ln[ln.length-2];
+     let e=cnt.get(k0);if(!e){e={la:p[1],ln:p[0],arms:[]};cnt.set(k0,e)}
+     e.arms.push([nb[1],nb[0]],[best[1][1],best[1][0]],[best[2][1],best[2][0]]);
+    }
+   }
+  });
+ }catch(err){}
+ for(const e of cnt.values()){
+  if(e.arms.length<3)continue;
+  const cs=Math.cos(e.la*COS),out=[];
+  for(const a of e.arms){
+   const dx=(a[1]-e.ln)*111320*cs,dy=(a[0]-e.la)*111320,l=Math.hypot(dx,dy);if(l<1.2)continue;
+   const ang=Math.atan2(dy,dx);let dup=false;
+   for(const o of out){let df=Math.abs(o.a-ang);if(df>Math.PI)df=2*Math.PI-df;if(df<.35){dup=true;break}}
+   if(!dup)out.push({a:ang,ux:dx/l,uy:dy/l});
+  }
+  if(out.length>=3){e.dirs=out;e.h=hash(Math.round(e.la*1e5)&0xffff,Math.round(e.ln*1e5)&0xffff);junc.push(e)}
+ }
+ built=rl.length;
+}
+
+const RoadFX=L.Layer.extend({
+ onAdd(map){
+  this._map=map;
+  const pane=map.getPane("zroadfx")||map.createPane("zroadfx");pane.style.zIndex=350;pane.style.pointerEvents="none";
+  this._c1=L.DomUtil.create("canvas","zroadfx-a",pane);this._c2=L.DomUtil.create("canvas","zroadfx-b",pane);
+  this._c1.style.opacity=".58";this._c2.style.opacity=".92";
+  for(const c of [this._c1,this._c2]){c.style.position="absolute";c.style.pointerEvents="none"}
+  map.on("moveend resize",this._redraw,this);
+  map.on("zoomstart",this._hide,this);map.on("zoomend",this._redraw,this);
+  this._t=setInterval(()=>{if(G(()=>roadReady)&&(G(()=>roadLines.length)||0)!==built)this._redraw()},1200);
+  this._redraw();
+ },
+ onRemove(map){
+  map.off("moveend resize",this._redraw,this);map.off("zoomstart",this._hide,this);map.off("zoomend",this._redraw,this);
+  clearInterval(this._t);this._c1.remove();this._c2.remove();
+ },
+ _hide(){this._c1.style.display="none";this._c2.style.display="none"},
+ _redraw(){
+  const m=this._map;if(!m)return;
+  const size=m.getSize(),pad=Math.round(Math.max(size.x,size.y)*.2),w=size.x+pad*2,h=size.y+pad*2;
+  const tl=m.containerPointToLayerPoint([-pad,-pad]).round();
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const cs=[this._c1,this._c2],cx=[];
+  for(const c of cs){L.DomUtil.setPosition(c,tl);if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.width=w+"px";c.style.height=h+"px"}
+   const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);cx.push(x);c.style.display=""}
+  const z=m.getZoom();
+  if(!enabled||!G(()=>roadReady)||z<MINZ)return;
+  if((G(()=>roadLines.length)||0)!==built)build();
+  const ctr=m.getCenter(),mpp=40075016.686*Math.cos(ctr.lat*COS)/(256*Math.pow(2,z));
+  const bl=m.layerPointToLatLng(tl),br=m.layerPointToLatLng(tl.add([w,h])),S=Math.min(bl.lat,br.lat),N=Math.max(bl.lat,br.lat),W=Math.min(bl.lng,br.lng),E=Math.max(bl.lng,br.lng);
+  const X=(la,ln)=>{const p=m.latLngToLayerPoint([la,ln]);return [p.x-tl.x,p.y-tl.y]};
+  const scr=[];
+  for(const l of lines){if(l.b[2]<S||l.b[0]>N||l.b[3]<W||l.b[1]>E)continue;scr.push(l.p.map(p=>X(p[1],p[0])))}
+  const asp=Math.max(2,ASPH_M/mpp),walk=WALK_M/mpp,showWalk=walk>=.9;
+  const x=cx[0];x.lineCap="round";x.lineJoin="round";
+  const vj=[];for(const e of junc){if(e.la<S||e.la>N||e.ln<W||e.ln>E)continue;vj.push({e,p:X(e.la,e.ln)})}
+  const stroke=(wd,col,dash)=>{x.beginPath();for(const s of scr){x.moveTo(s[0][0],s[0][1]);for(let i=1;i<s.length;i++)x.lineTo(s[i][0],s[i][1])}x.lineWidth=wd;x.strokeStyle=col;x.setLineDash(dash||[]);x.stroke()};
+  const disc=(r,col)=>{x.fillStyle=col;for(const j of vj){x.beginPath();x.arc(j.p[0],j.p[1],r,0,6.2832);x.fill()}};
+  /* رصيف ← حافة ← إسفلت */
+  if(showWalk){stroke(asp+walk*2,"#d9d3c1");disc(asp*.5+walk*1.25,"#d9d3c1")}
+  stroke(asp+Math.max(1,.45/mpp),"#8b867a");
+  stroke(asp,"#454a52");
+  disc(asp*.62,"#454a52");
+  /* خط الوسط المتقطع */
+  if(z>=17){stroke(Math.max(1,.17/mpp),"#f3efe0",[2.6/mpp,3.2/mpp]);disc(asp*.7,"#454a52");}
+  /* تفاصيل: معابر المشاة والعلامات */
+  const y=cx[1];
+  if(z>=ZEBRA_Z&&!G(()=>fxLow())){
+   const u=1/mpp;
+   for(const j of vj){
+    const e=j.e;let ai=0;
+    for(const d of e.dirs){
+     ai++;if(((e.h>>ai)&3)===0)continue;
+     const ux=d.ux,uy=-d.uy,vx=-uy,vy=ux;               /* y الشاشة معكوس */
+     const D=(ASPH_M*.5+1.9)*u,len=2.4*u,sw=.46*u,gap=.92*u,n=Math.max(3,Math.floor(ASPH_M/.92));
+     const cxp=j.p[0]+ux*D,cyp=j.p[1]+uy*D;
+     y.fillStyle="#f7f6ef";
+     for(let k=0;k<n;k++){const off=(k-(n-1)/2)*gap;
+      const px=cxp+vx*off,py=cyp+vy*off;
+      y.beginPath();y.moveTo(px-ux*len/2-vx*sw/2,py-uy*len/2-vy*sw/2);y.lineTo(px+ux*len/2-vx*sw/2,py+uy*len/2-vy*sw/2);
+      y.lineTo(px+ux*len/2+vx*sw/2,py+uy*len/2+vy*sw/2);y.lineTo(px-ux*len/2+vx*sw/2,py-uy*len/2+vy*sw/2);y.closePath();y.fill()}
+     /* خط التوقف */
+     if(((e.h>>(ai+3))&1)===0){const D2=D+len/2+.9*u,pw=ASPH_M*u*.46;
+      const sx=j.p[0]+ux*D2,sy=j.p[1]+uy*D2;y.strokeStyle="#f7f6ef";y.lineWidth=Math.max(1.2,.35*u);y.lineCap="butt";
+      y.beginPath();y.moveTo(sx-vx*pw,sy-vy*pw);y.lineTo(sx+vx*pw,sy+vy*pw);y.stroke()}
+    }
+   }
+  }
+  if(z>=SIGN_Z&&!G(()=>fxLow())){
+   const sz=Math.max(6,Math.min(15,1.15/mpp));
+   for(const j of vj){
+    const e=j.e,d=e.dirs[e.h%e.dirs.length],ux=d.ux,uy=-d.uy,vx=-uy,vy=ux;
+    const D=(ASPH_M*.5+WALK_M*.75)/mpp,L2=(ASPH_M*.5+4.2)/mpp;
+    const sx=j.p[0]+ux*L2+vx*D,sy=j.p[1]+uy*L2+vy*D,t=e.h%4;
+    y.save();y.translate(sx,sy);y.lineWidth=Math.max(1,sz*.12);
+    /* عمود */
+    y.strokeStyle="#4d4f55";y.beginPath();y.moveTo(0,sz*.5);y.lineTo(0,sz*1.2);y.stroke();
+    y.shadowColor="rgba(0,0,0,.35)";y.shadowBlur=2;
+    if(t===0){ /* قف */
+     y.fillStyle="#c8281f";y.strokeStyle="#fff";y.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;const px=Math.cos(a)*sz*.5,py=Math.sin(a)*sz*.5;i?y.lineTo(px,py):y.moveTo(px,py)}y.closePath();y.fill();y.stroke();
+     y.fillStyle="#fff";y.fillRect(-sz*.28,-sz*.07,sz*.56,sz*.14);
+    }else if(t===1){ /* أفسح الطريق */
+     y.fillStyle="#fff";y.strokeStyle="#c8281f";y.lineWidth=Math.max(1.2,sz*.18);y.beginPath();y.moveTo(-sz*.52,-sz*.4);y.lineTo(sz*.52,-sz*.4);y.lineTo(0,sz*.5);y.closePath();y.fill();y.stroke();
+    }else if(t===2){ /* معبر مشاة */
+     y.fillStyle="#1f5fbf";y.strokeStyle="#fff";y.beginPath();y.rect(-sz*.46,-sz*.46,sz*.92,sz*.92);y.fill();y.stroke();
+     y.fillStyle="#fff";y.beginPath();y.moveTo(-sz*.26,sz*.26);y.lineTo(sz*.26,sz*.26);y.lineTo(0,-sz*.28);y.closePath();y.fill();
+    }else{ /* حد السرعة */
+     y.fillStyle="#fff";y.strokeStyle="#c8281f";y.lineWidth=Math.max(1.4,sz*.2);y.beginPath();y.arc(0,0,sz*.48,0,6.2832);y.fill();y.stroke();
+     if(sz>=9){y.shadowBlur=0;y.fillStyle="#222";y.font="bold "+Math.round(sz*.5)+"px sans-serif";y.textAlign="center";y.textBaseline="middle";y.fillText("30",0,sz*.03)}
+    }
+    y.restore();
+   }
+  }
+ }
+});
+
+function start(){
+ const mp=G(()=>map);if(!mp||!mp.getPane)return false;
+ const lyr=new RoadFX();lyr.addTo(mp);window.__zroadfx=lyr;
+ /* زر تشغيل/إيقاف */
+ const b=document.createElement("button");b.type="button";b.id="zroadb";b.hidden=true;b.textContent="🛣️";
+ b.style.cssText="position:fixed;right:12px;bottom:172px;z-index:1200;width:46px;height:46px;border-radius:50%;border:2px solid #ffd23f;background:#173149;color:#fff;font-size:20px;box-shadow:0 3px 8px #000a;padding:0;cursor:pointer;touch-action:manipulation";
+ const paint=()=>{b.style.opacity=enabled?"1":".5";b.title=enabled?"إخفاء تحسين الطرق":"إظهار تحسين الطرق"};paint();
+ b.onclick=ev=>{ev.stopPropagation();enabled=!enabled;try{localStorage.setItem(KEY,enabled?"0":"1")}catch(e){}paint();lyr._redraw();G(()=>toast(enabled?"🛣️ تحسين الطرق: مفعّل":"🛣️ تحسين الطرق: متوقف"))};
+ document.body.append(b);
+ setInterval(()=>{b.hidden=!G(()=>started)},500);
+ return true;
+}
+if(!start()){let n=0;const t=setInterval(()=>{if(start()||++n>40)clearInterval(t)},500)}
+}catch(e){}})();
+
+</script>
 </body>
 </html>
