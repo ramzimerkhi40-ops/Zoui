@@ -1420,6 +1420,83 @@ if(prof&&prof.n&&prof.ph&&prof.id){devAdd(prof.id);startGame()}else{oldProf=prof
 /* ===== تسلية الدخول: ألصق هذا الكتلة قبل <!-- محرك اللاعب ثلاثي الأبعاد. ضع ملف male-adult-01.glb داخل مجلد ./zoui/ بجانب اللعبة. -->
 
 
+<script>
+/* ===== ZOUI CITY UPGRADE PACK v1: driving + player duels + visual polish ===== */
+(function(){
+'use strict';
+try{
+ const style=document.createElement('style');
+ style.textContent=`
+ #zvCarHud{position:absolute;inset:0;z-index:1480;pointer-events:none;display:none;direction:ltr}
+ #zvCarHud.on{display:block}
+ #zvCarTop{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#071722eF;color:#fff;border:1px solid #ffd23f;border-radius:15px;padding:7px 14px;font:700 13px Tahoma;white-space:nowrap;box-shadow:0 4px 15px #0009}
+ #zvCarPad{position:absolute;left:14px;bottom:18px;display:grid;grid-template-columns:54px 54px 54px;grid-template-rows:48px 48px;gap:5px;pointer-events:auto}
+ #zvCarPad button{margin:0;padding:0;border:1px solid #fff8;background:#102a3ddd;color:#fff;border-radius:13px;font-size:23px;touch-action:none;box-shadow:0 3px 9px #0009}
+ #zvCarPad button:active{background:#ffd23f;color:#17232c}
+ #zvCarExit{position:absolute;right:14px;bottom:25px;pointer-events:auto;background:#b83232;color:#fff;border:2px solid #fff;padding:12px 14px;border-radius:14px}
+ #zvCarBrake{grid-column:2;grid-row:2;font-size:15px!important}
+ #zvDuel{position:absolute;inset:0;z-index:5400;background:#06111bea;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+ #zvDuel[hidden]{display:none}
+ #zvDuelBox{width:min(420px,96%);max-height:90%;overflow:auto;background:linear-gradient(145deg,#18354b,#101a27);border:2px solid #ffd23f;border-radius:20px;padding:16px;color:white;text-align:center;box-shadow:0 10px 35px #000c}
+ #zvDuelBox .zvHp{height:13px;background:#263746;border-radius:10px;overflow:hidden;margin:6px 0 12px}
+ #zvDuelBox .zvHp i{display:block;height:100%;background:linear-gradient(90deg,#29d36c,#a4ef59);transition:width .25s}
+ #zvDuelBox button{min-width:100px}
+ .zv-car-icon{background:none;border:0}.zv-car-emoji{font-size:38px;line-height:44px;filter:drop-shadow(0 3px 3px #000b);transform:scaleX(var(--carflip,1))}
+ body.zv-cinematic #map .leaflet-tile-pane{filter:saturate(1.22) contrast(1.1) brightness(1.02)}
+ body.zv-cinematic .leaflet-marker-icon.mpi{filter:drop-shadow(0 2px 3px #0009)}
+ @media(max-width:420px){#zvCarPad{transform:scale(.9);transform-origin:bottom left}#zvCarExit{bottom:20px}}
+ `;
+ document.head.append(style);
+ const hud=document.createElement('div');hud.id='zvCarHud';hud.innerHTML='<div id="zvCarTop">🚗 مدينة زوي · السيارة متوقفة</div><div id="zvCarPad"><button data-dir="up" style="grid-column:2;grid-row:1">⬆️</button><button data-dir="left" style="grid-column:1;grid-row:2">⬅️</button><button id="zvCarBrake">فرامل</button><button data-dir="right" style="grid-column:3;grid-row:2">➡️</button></div><button id="zvCarExit">🚶 خروج من السيارة</button>';
+ document.getElementById('wrap').append(hud);
+ const duel=document.createElement('div');duel.id='zvDuel';duel.hidden=true;duel.innerHTML='<div id="zvDuelBox"></div>';document.body.append(duel);
+ let carMode=false,carMarker=null,carVector={x:0,y:0},carSpeed=0,carLast=0,carTick=null,carHeading=0,duelRef=null,duelListener=null,duelCurrent=null,inviteWatch=false,duelBusy=false;
+ const $=id=>document.getElementById(id);
+ const safeToast=s=>{try{if(typeof toast==='function')toast(s);else console.log(s)}catch(e){}};
+ const canPlay=()=>!!(started&&db&&id&&pos&&map&&L);
+ function setCarIcon(){if(!carMarker||!window.L)return;carMarker.setIcon(L.divIcon({className:'zv-car-icon',html:'<div class="zv-car-emoji" style="--carflip:'+(carHeading<0?-1:1)+'">🚙</div>',iconSize:[48,48],iconAnchor:[24,24]}))}
+ function enterCar(){
+  if(!canPlay()){safeToast('ادخل المدينة أولاً');return}
+  if(carMode)return;carMode=true;paused=true;carSpeed=0;carVector={x:0,y:0};carLast=performance.now();
+  try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='.15'}catch(e){}
+  carMarker=L.marker(pos,{icon:L.divIcon({className:'zv-car-icon',html:'<div class="zv-car-emoji">🚙</div>',iconSize:[48,48],iconAnchor:[24,24]}),zIndexOffset:1800,keyboard:false}).addTo(map);
+  hud.classList.add('on');$('zvCarTop').textContent='🚙 سيارة زوي · السرعة 0 كم/س';safeToast('🚗 ركبت السيارة! استخدم الأسهم للقيادة');
+  carTick=setInterval(driveStep,50);
+ }
+ function exitCar(){if(!carMode)return;carMode=false;clearInterval(carTick);carTick=null;carSpeed=0;carVector={x:0,y:0};if(carMarker){try{map.removeLayer(carMarker)}catch(e){}carMarker=null}hud.classList.remove('on');try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='1'}catch(e){}paused=false;try{window.pushPos&&pushPos(true);window.refreshMe&&refreshMe()}catch(e){}safeToast('🚶 خرجت من السيارة')}
+ function driveStep(){if(!carMode||!canPlay())return;const now=performance.now(),dt=Math.min(.1,(now-carLast)/1000);carLast=now;const moving=!!(carVector.x||carVector.y);const target=moving?9.5:0;carSpeed+=(target-carSpeed)*Math.min(1,dt*(moving?2.8:5));if(moving){const len=Math.hypot(carVector.x,carVector.y)||1,dx=carVector.x/len,dy=carVector.y/len;carHeading=dx||carHeading;const meters=carSpeed*dt,nlat=pos.lat+(dy*meters)/111320,nlng=pos.lng+(dx*meters)/(111320*Math.cos(pos.lat*Math.PI/180));let next=L.latLng(nlat,nlng);try{if(typeof allowedAt==='function'&&!allowedAt(next.lat,next.lng)){carSpeed=0;safeToast('🔒 لا يمكنك قيادة السيارة خارج المنطقة المفتوحة');}else{pos=next;carMarker.setLatLng(pos);if(meMk)meMk.setLatLng(pos);if(map.distance(map.getCenter(),pos)>12)map.panTo(pos,{animate:false});if(window.pushPos)pushPos(false)}}catch(e){}}$('zvCarTop').textContent='🚙 سيارة زوي · '+Math.round(carSpeed*3.6)+' كم/س';}
+ hud.querySelectorAll('[data-dir]').forEach(b=>{const d=b.dataset.dir,v={up:[0,1],left:[-1,0],right:[1,0]};const down=e=>{e.preventDefault();carVector={x:v[d][0],y:v[d][1]}};const up=e=>{e.preventDefault();carVector={x:0,y:0}};b.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,up))});
+ $('zvCarBrake').addEventListener('pointerdown',e=>{e.preventDefault();carVector={x:0,y:0};carSpeed=0});$('zvCarExit').onclick=exitCar;
+ addEventListener('keydown',e=>{if(!carMode)return;const k=e.key.toLowerCase();if(['arrowup','w'].includes(k))carVector={x:0,y:1};if(['arrowleft','a'].includes(k))carVector={x:-1,y:0};if(['arrowright','d'].includes(k))carVector={x:1,y:0};if(k==='escape')exitCar()});
+ addEventListener('keyup',e=>{if(carMode&&['arrowup','w','arrowleft','a','arrowright','d'].includes(e.key.toLowerCase()))carVector={x:0,y:0}});
+ const carBtn=document.createElement('button');carBtn.type='button';carBtn.id='zvCarBtn';carBtn.textContent='🚗 قيادة سيارة';carBtn.onclick=()=>carMode?exitCar():enterCar();$('bar').append(carBtn);
+ const gfxBtn=document.createElement('button');gfxBtn.type='button';gfxBtn.textContent='✨ رسومات محسّنة';gfxBtn.onclick=()=>{document.body.classList.toggle('zv-cinematic');gfxBtn.textContent=document.body.classList.contains('zv-cinematic')?'🌟 الرسومات المحسّنة مفعّلة':'✨ رسومات محسّنة';safeToast('تم تغيير جودة العرض البصري')};$('bar').append(gfxBtn);
+ // --- Player-versus-player friendly combat ---
+ const roomKey=(a,b)=>[String(a),String(b)].sort().map(x=>encodeURIComponent(x).replace(/%/g,'_')).join('__');
+ function duelPanel(data){duelCurrent=data;duel.hidden=false;renderDuel(data)}
+ function renderDuel(m){const box=$('zvDuelBox');if(!m){box.textContent='';return}const me=String(id),opp=Object.keys(m.players||{}).find(k=>k!==me),p=m.players||{},mine=p[me]||{hp:100},other=p[opp]||{hp:100};const done=m.status==='done';
+  box.innerHTML='';const h=document.createElement('h3');h.textContent=done?(m.winner===me?'🏆 فزت بالتحدي!':'💥 انتهى التحدي'):'⚔️ تحدي مدينة زوي';box.append(h);
+  const names=document.createElement('div');names.textContent=(m.names&&m.names[me]||'أنت')+'  VS  '+(m.names&&m.names[opp]||'الخصم');box.append(names);
+  [[me,'❤️ صحتك',mine.hp], [opp,'💢 صحة الخصم',other.hp]].forEach(([k,t,hp])=>{const l=document.createElement('div');l.style.cssText='text-align:right;font-size:13px;margin-top:12px';l.textContent=t+' · '+Math.max(0,hp)+'/100';const bar=document.createElement('div');bar.className='zvHp';const fill=document.createElement('i');fill.style.width=Math.max(0,hp)+'%';if(k===opp)fill.style.background='linear-gradient(90deg,#ff5555,#ffb347)';bar.append(fill);box.append(l,bar)});
+  const info=document.createElement('p');info.textContent=done?(m.winner===me?'أحسنت!':'حظاً أوفر في المرة القادمة.'):'كل ضربة تنقص 12 نقطة. انتظر دورك بعد الهجوم.';box.append(info);
+  if(!done){const attack=document.createElement('button');attack.textContent='👊 هجوم';attack.disabled=duelBusy||m.turn!==me;attack.onclick=duelAttack;box.append(attack)}
+  const close=document.createElement('button');close.textContent=done?'إغلاق':'انسحاب';close.onclick=()=>{if(!done&&duelRef){duelRef.child('status').set('done');duelRef.child('winner').set(opp||'')}duel.hidden=true};box.append(close);
+ }
+ function watchDuel(ref){if(duelListener&&duelRef)duelRef.off('value',duelListener);duelRef=ref;duelListener=s=>{const v=s.val();if(v){duelPanel(v)}else duel.hidden=true};ref.on('value',duelListener)}
+ async function duelAttack(){if(!duelRef||duelBusy||!duelCurrent||duelCurrent.turn!==id)return;duelBusy=true;try{const res=await duelRef.transaction(m=>{if(!m||m.status!=='active'||m.turn!==id)return;const opp=Object.keys(m.players||{}).find(k=>k!==id);if(!opp)return;m.players[opp].hp=Math.max(0,(m.players[opp].hp|0)-12);m.lastAttack={by:id,at:Date.now()};if(m.players[opp].hp<=0){m.status='done';m.winner=id}else m.turn=opp;return m});if(!res.committed)safeToast('انتظر دورك');}catch(e){safeToast('تعذّر تنفيذ الهجوم؛ تحقق من اتصال اللعبة')}finally{duelBusy=false}}
+ async function challenge(k){if(!canPlay()||!k||k===id||!db)return;const o=others&&others[k];if(!o){safeToast('اللاعب غير متاح');return}const room=roomKey(id,k),ref=db.ref('zouiDuels/'+room);try{await db.ref('zouiDuelInvites/'+k+'/'+id).set({from:id,name:String(nick||'لاعب').slice(0,20),t:Date.now(),room});watchDuel(ref);safeToast('⚔️ أرسلت تحدي القتال إلى '+String(o.p.n||'اللاعب'));}catch(e){safeToast('تعذّر إرسال التحدي')}}
+ function acceptInvite(v,from){if(!v||!from||!db)return;const ref=db.ref('zouiDuels/'+v.room);const players={};players[id]={hp:100};players[from]={hp:100};const names={};names[id]=String(nick||'لاعب').slice(0,20);names[from]=String(v.name||'لاعب').slice(0,20);ref.set({status:'active',players,names,turn:from,created:Date.now()}).then(()=>{db.ref('zouiDuelInvites/'+id+'/'+from).remove().catch(()=>{});watchDuel(ref)}).catch(()=>safeToast('تعذّر بدء التحدي'))}
+ function watchInvites(){if(inviteWatch||!canPlay())return;inviteWatch=true;db.ref('zouiDuelInvites/'+id).on('child_added',s=>{const v=s.val(),from=s.key;if(!v||Date.now()-(v.t||0)>60000)return;const ok=confirm('⚔️ '+String(v.name||'لاعب')+' يتحداك في قتال ودي! هل تقبل؟');if(ok)acceptInvite(v,from);else s.ref.remove().catch(()=>{})});}
+ const duelBtn=document.createElement('button');duelBtn.type='button';duelBtn.textContent='⚔️ تحديات اللاعبين';duelBtn.onclick=()=>{if(!canPlay()){safeToast('ادخل المدينة أولاً');return}const candidates=Object.keys(others||{}).filter(k=>k!==id&&others[k]&&!others[k].exp);if(!candidates.length){safeToast('لا يوجد لاعبون آخرون متاحون الآن');return}const list=candidates.slice(0,8).map(k=>({k,n:String(others[k].p.n||'لاعب')}));const chosen=prompt('اكتب رقم اللاعب للتحدي:\n'+list.map((x,i)=>(i+1)+' - '+x.n).join('\n'));const n=Number(chosen);if(n>=1&&n<=list.length)challenge(list[n-1].k)};$('bar').append(duelBtn);
+ const oldShow=typeof showCard==='function'?showCard:null; if(oldShow){window.showCard=function(k){oldShow(k);try{const panel=document.querySelector('#pcard .pcb');if(!panel||panel.querySelector('#zvChallengeOne'))return;const b=document.createElement('button');b.id='zvChallengeOne';b.textContent='⚔️ تحدّاه في قتال';b.style.cssText='display:block;width:100%;margin-top:8px';b.onclick=()=>challenge(k);panel.append(b)}catch(e){}}}
+ const watchTimer=setInterval(()=>{if(canPlay())watchInvites();},2000);
+ addEventListener('beforeunload',()=>{clearInterval(watchTimer);if(carMode)exitCar()});
+ // Expose small hooks for future vehicle and duel extensions.
+ window.ZouiUpgrade={enterCar,exitCar,challenge};
+}catch(e){console.error('ZOUI upgrade:',e)}
+})();
+
+</script>
 </body> في index.html ===== */
 (function(){try{
  const wrap=document.getElementById("wrap");
