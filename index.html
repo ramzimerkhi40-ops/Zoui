@@ -5599,5 +5599,24 @@ try{
 })();
 
 </script>
+
+<script>
+/* ZOUI VISIBLE VEHICLE DOCK: controls are always visible, not hidden in the side menu */
+(function(){
+  try {
+    if (document.getElementById('zvVehicleDock')) return;
+    const css=document.createElement('style');
+    css.textContent=`#zvVehicleDock{position:fixed;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:6200;display:flex;flex-direction:column;gap:8px;align-items:flex-end;direction:rtl}#zvVehicleDock button{border:2px solid #ffe078;border-radius:16px;background:linear-gradient(145deg,#18384c,#081722);color:#fff;font:800 14px Tahoma,Arial;padding:11px 14px;box-shadow:0 4px 14px #000b;min-width:138px;text-align:center}#zvVehicleDock button:active{transform:scale(.96);background:#9a6b16}#zvVehicleDock small{color:#fff;background:#071722dd;border-radius:10px;padding:5px 9px;font:11px Tahoma}`;
+    document.head.append(css);
+    const dock=document.createElement('div');dock.id='zvVehicleDock';
+    const note=document.createElement('small');note.textContent='🚘 سيارات مدينة زوي';dock.append(note);
+    const drive=document.createElement('button');drive.type='button';drive.textContent='🚗 اركب / انزل من السيارة';
+    drive.addEventListener('click',()=>{const z=window.ZouiUpgrade;if(!z||typeof z.enterCar!=='function'){alert('تعذّر تحميل نظام السيارات. أعد تحميل اللعبة.');return}if(document.getElementById('zvCarHud')?.classList.contains('on'))z.exitCar();else z.enterCar()});
+    const garage=document.createElement('button');garage.type='button';garage.textContent='🏁 افتح مرآب السيارات';
+    garage.addEventListener('click',()=>{const z=window.ZouiUpgrade;if(z&&typeof z.garage==='function')z.garage();else alert('المرآب غير جاهز. أعد تحميل اللعبة.')});
+    dock.append(drive,garage);document.body.append(dock);
+  } catch(e){console.error('Vehicle dock:',e)}
+})();
+</script>
 </body>
 </html>
