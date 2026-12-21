@@ -4934,5 +4934,113 @@ setInterval(()=>{try{
 }catch(e){}})();
 
 </script>
+<script>
+/* ===== 🌿 ZOUI · الجزء 1: بيئة حيّة (نبات يتمايل مع الرياح · طيور · صوت مكاني · تحسين الصورة) =====
+   لا تغيّر الخريطة ولا الأنظمة القائمة: طبقة رسم واحدة تحت الشخصيات، تُحلَّل فيها صور الأقمار الصناعية الموجودة
+   فقط لتحديد مواضع النبات الحقيقية (بعيداً عن الطرق والأماكن). لإيقافها: localStorage.znat="off" ثم تحديث الصفحة. */
+(function(){try{
+ let lsOff=false;try{lsOff=localStorage.getItem("znat")==="off"}catch(e){}
+ if(typeof map==="undefined"||typeof satLayer==="undefined"||!window.L||lsOff)return;
+ const D2R=Math.PI/180,B=document.body,Q4=["ultra","high","mid","low"],qual=()=>Q4.find(x=>B.classList.contains("q-"+x))||"mid";
+ const CAP={ultra:260,high:180,mid:110,low:40},NB={ultra:7,high:5,mid:3,low:0},FMS={ultra:33,high:33,mid:42,low:100};
+ const LAT0=CENTER[0],mx=Math.cos(LAT0*D2R)*111320,my=110540,rnd=Math.random;
+ const css=document.createElement("style");css.textContent="body.znfx #map:not(.meetMode) .leaflet-tile-pane{filter:contrast(1.05) saturate(1.1)}";document.head.append(css);
+ /* ---------- 1) مواضع النبات من صور الأقمار الصناعية الموجودة (دون طلبات شبكة جديدة) ---------- */
+ const veg=[],seen=new Set(),Qu=[];
+ const t2ll=(x,y,z)=>{const n=Math.pow(2,z);return[Math.atan(Math.sinh(Math.PI*(1-2*y/n)))/D2R,x/n*360-180]};
+ function addV(lat,lng,k){const key=Math.round((lng-CENTER[1])*mx/6)+","+Math.round((lat-LAT0)*my/6);if(seen.has(key)||veg.length>5000)return;seen.add(key);
+  try{if(roadReady&&roadSnap(lat,lng,5))return}catch(e){}
+  try{for(const p of places)if(Math.abs(p[1]-lat)<7e-5&&Math.abs(p[2]-lng)<7e-5)return}catch(e){}
+  veg.push({lat,lng,k,ph:rnd()*6.28,v:(rnd()*3)|0,r:k==="t"?3+rnd()*2.4:1.1+rnd()*.9,sp:.7+rnd()*.6})}
+ function scan(cv,c){try{const g=cv.getContext("2d"),W=256,im=g.getImageData(0,0,W,W),d=im.data,n=32,gr=new Uint8Array(n*n),hi=qual()==="ultra"||qual()==="high";
+   for(let i=0;i<d.length;i+=4){ /* ألوان أغنى للنبات والتربة (مرة واحدة لكل بلاطة) */
+    if(!hi)break;const r=d[i],gg=d[i+1],b=d[i+2],l=(r*77+gg*150+b*29)>>8,s=Math.max(r,gg,b)-Math.min(r,gg,b),k=.14*(1-s/140);
+    if(k>0){d[i]=Math.max(0,Math.min(255,l+(r-l)*(1+k)));d[i+1]=Math.max(0,Math.min(255,l+(gg-l)*(1+k)));d[i+2]=Math.max(0,Math.min(255,l+(b-l)*(1+k)))}}
+   for(let cy=0;cy<n;cy++)for(let cx=0;cx<n;cx++){let R=0,G=0,Bl=0;for(let y=0;y<8;y+=2)for(let x=0;x<8;x+=2){const p=((cy*8+y)*W+cx*8+x)*4;R+=d[p];G+=d[p+1];Bl+=d[p+2]}R/=16;G/=16;Bl/=16;
+    gr[cy*n+cx]=(G>R*1.04&&G>Bl*1.1&&G>42&&G<175&&2*G-R-Bl>16)?1:0}
+   if(hi)g.putImageData(im,0,0);
+   const a=t2ll(c.x,c.y,c.z),b=t2ll(c.x+1,c.y+1,c.z);
+   for(let cy=1;cy<n-1;cy++)for(let cx=1;cx<n-1;cx++){if(!gr[cy*n+cx])continue;const nb=gr[(cy-1)*n+cx]+gr[(cy+1)*n+cx]+gr[cy*n+cx-1]+gr[cy*n+cx+1];if(nb<2)continue;
+    if(nb<4&&((cx*7+cy*13+c.x*3+c.y*5)&3)!==0)continue;
+    addV(a[0]+(b[0]-a[0])*(cy+.5)/n+(rnd()-.5)*2e-5,a[1]+(b[1]-a[1])*(cx+.5)/n+(rnd()-.5)*2e-5,nb>=4?"t":"s")}}catch(e){}}
+ satLayer.on("tileload",e=>{if(e.coords&&e.coords.z>=17&&e.tile&&e.tile.getContext)Qu.push([e.tile,e.coords])});
+ /* ---------- 2) الرياح (دالة واحدة للصورة والصوت) ---------- */
+ const gust=t=>{const s=.5+.5*Math.sin(t/6200+Math.sin(t/19000)*3);return .3+.7*s*s};
+ /* ---------- 3) رسوم الأشجار (مُصيَّرة مسبقاً مرة واحدة) ---------- */
+ const SP={t:[],s:[]},PAL=[["#4d6a2a","#3a5421","#6c8a3c"],["#56702f","#3e5a25","#7a9444"],["#6a7a35","#4f5f29","#8c9a4a"]];
+ function mkSpr(k,v,hq){const S=k==="t"?128:64,c=document.createElement("canvas");c.width=c.height=S;const g=c.getContext("2d"),p=PAL[v],R=S*.42,cx=S/2,cy=S*.46;
+  const blob=(x,y,r,col)=>{const q=g.createRadialGradient(x-r*.3,y-r*.35,r*.1,x,y,r);q.addColorStop(0,p[2]);q.addColorStop(.55,col);q.addColorStop(1,p[1]);g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,6.283);g.fill()};
+  const nb=k==="t"?7:4;for(let i=0;i<nb;i++){const a=i/nb*6.283+v,d=i?R*.42:0;blob(cx+Math.cos(a)*d,cy+Math.sin(a)*d*.9,R*(i?.55:.8),i%2?p[0]:p[1])}
+  if(hq){g.globalAlpha=.55;for(let i=0;i<(k==="t"?90:30);i++){const a=rnd()*6.283,d=Math.sqrt(rnd())*R*.95;g.fillStyle=rnd()<.5?p[2]:p[1];g.beginPath();g.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d,S*.012+rnd()*S*.012,0,6.283);g.fill()}g.globalAlpha=1}
+  g.fillStyle="#2b2118";g.globalAlpha=.65;g.beginPath();g.ellipse(cx,S*.9,S*.035,S*.02,0,0,6.283);g.fill();g.globalAlpha=1;return c}
+ let shS=null;function mkSh(){const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d"),q=g.createRadialGradient(32,32,2,32,32,30);q.addColorStop(0,"rgba(0,0,0,.5)");q.addColorStop(.6,"rgba(0,0,0,.25)");q.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=q;g.fillRect(0,0,64,64);return c}
+ function sprites(){const hq=qual()==="ultra"||qual()==="high";for(const k of["t","s"]){SP[k]=[0,1,2].map(v=>mkSpr(k,v,hq))}shS=mkSh()}
+ /* ---------- 4) الطبقة + الحلقة ---------- */
+ const pane=map.createPane("znat");pane.style.zIndex=450;pane.style.pointerEvents="none";
+ const cv=document.createElement("canvas");cv.id="znatc";cv.style.cssText="position:absolute;left:0;top:0;pointer-events:none";pane.append(cv);const g=cv.getContext("2d");
+ let W=0,H=0,dpr=1,lastQ="",last=0,fps0=performance.now(),fc=0,slow=0,vis=[],visT=0,off=false;
+ function size(){const s=map.getSize();dpr=Math.min(qual()==="ultra"?2:1.5,window.devicePixelRatio||1);W=s.x;H=s.y;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+"px";cv.style.height=H+"px"}
+ map.on("resize",size);size();
+ const hourNow=()=>{const d=new Date();return d.getHours()+d.getMinutes()/60};
+ const birds=[];sprites();lastQ=qual();B.classList.toggle("znfx",lastQ==="ultra"||lastQ==="high");
+ function spawnBird(c){const a=rnd()*6.283,R=220+rnd()*120,b={lat:c.lat+Math.sin(a)*R/my,lng:c.lng+Math.cos(a)*R/mx,ang:a+Math.PI+(rnd()-.5)*1.2,sp:7+rnd()*5,st:"fly",ph:rnd()*6,tgt:null,tt:performance.now()+6000+rnd()*12000,sing:0,h:1};birds.push(b)}
+ function frame(t){requestAnimationFrame(frame);
+  if(off||document.hidden||typeof started==="undefined"||!started||!shS)return;const Q=qual();if(Q!==lastQ){lastQ=Q;sprites();B.classList.toggle("znfx",Q==="ultra"||Q==="high")}
+  if(t-last<FMS[Q])return;const dt=Math.min(.12,(t-last)/1000);last=t;
+  fc++;if(t-fps0>3000){const f=fc*1000/(t-fps0);fc=0;fps0=t;slow=f<(Q==="low"?10:18)?slow+1:0;if(slow>=3){slow=0;if(Q==="low"){off=true;g.clearRect(0,0,W,H);return}}}
+  let n=2;while(Qu.length&&n--){const q=Qu.shift();scan(q[0],q[1])}
+  if(map._animatingZoom||!map.getPane("znat"))return;const z=map.getZoom();g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);if(z<16.5)return;
+  L.DomUtil.setPosition(cv,map.containerPointToLayerPoint([0,0]));
+  const ctr=map.getCenter(),mpp=156543.03*Math.cos(ctr.lat*D2R)/Math.pow(2,z),ppm=1/mpp,gs=gust(t),h=hourNow(),night=!!window.ZNIGHT,day=h>5.2&&h<18.8&&!night;
+  /* اتجاه الظل من الشمس: شرق صباحاً غرب مساءً، أطول عند الأطراف */
+  const el=Math.max(.12,Math.sin(Math.PI*(h-6)/12)),shl=Math.min(2.2,.35/el),ax=-Math.cos(Math.PI*(h-6)/12),sx=ax*shl,sy=.45*shl,sa=day?Math.min(1,el*1.6):0;
+  /* ظلال سحب خفيفة تتحرك مع الريح */
+  if((Q==="ultra"||Q==="high")&&day){g.fillStyle="rgba(10,20,10,.06)";for(let i=0;i<3;i++){const x=((t/90*(.6+i*.2)+i*310)%(W+500))-250,y=(i*H*.37+Math.sin(t/9000+i)*60+H*.1)%H;g.beginPath();g.ellipse(x,y,170+i*40,90+i*20,.4,0,6.283);g.fill()}}
+  /* العناصر المرئية: الأقرب للمركز أولاً ضمن الحد المسموح */
+  if(t-visT>400){visT=t;const bs=map.getBounds().pad(.15),s=bs.getSouth(),nn=bs.getNorth(),w=bs.getWest(),e=bs.getEast();vis=[];for(const p of veg)if(p.lat>s&&p.lat<nn&&p.lng>w&&p.lng<e)vis.push(p);
+   if(vis.length>CAP[Q]){vis.sort((a,b)=>(a.lat-ctr.lat)**2+(a.lng-ctr.lng)**2-(b.lat-ctr.lat)**2-(b.lng-ctr.lng)**2);vis.length=CAP[Q]}vis.sort((a,b)=>b.lat-a.lat)}
+  const pts=vis.map(p=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);return{p,x:q.x,y:q.y}});
+  if(sa>.02&&Q!=="low"){g.globalAlpha=sa*.55;for(const o of pts){const r=o.p.r*ppm*2.1;g.drawImage(shS,o.x+sx*r*.55-r*.8,o.y+sy*r*.55-r*.55,r*1.8,r*1.2)}g.globalAlpha=1}
+  const wnd=Q==="low"?0:1;
+  for(const o of pts){const p=o.p,r=p.r*ppm*2.2;if(r<5)continue;const sw=wnd?(Math.sin(t/900*p.sp+p.ph)*.028+Math.sin(t/330*p.sp+p.ph*2)*.012*gs)*(.5+gs)*(p.k==="t"?1:1.6):0,spr=SP[p.k][p.v];
+   g.save();g.translate(o.x,o.y);g.rotate(sw);g.drawImage(spr,-r*.5,-r*.88,r,r);g.restore()}
+  /* طيور */
+  const nbMax=day?NB[Q]:0;if(birds.length<nbMax&&rnd()<.02)spawnBird(ctr);
+  const cs=Math.max(8,Math.min(20,Math.pow(2,z-17)*11));
+  for(let i=birds.length-1;i>=0;i--){const b=birds[i];
+   if(b.st==="fly"){b.ang+=Math.sin(t/1800+b.ph)*.5*dt;const v=b.sp*dt;b.lat+=Math.sin(b.ang)*v/my;b.lng+=Math.cos(b.ang)*v/mx;
+    
+    if(b.st==="fly"&&!b.tgt&&t>b.tt&&vis.length){const c=vis[(rnd()*Math.min(vis.length,40))|0];if(c.k==="t"){b.tgt=c}b.tt=t+4000}
+    if(b.tgt){const dx=(b.tgt.lng-b.lng)*mx,dy=(b.tgt.lat-b.lat)*my,d=Math.hypot(dx,dy),ta=Math.atan2(dy,dx);let da=ta-b.ang;da=Math.atan2(Math.sin(da),Math.cos(da));b.ang+=da*Math.min(1,dt*2.2);b.sp=Math.max(3,Math.min(b.sp,d*.9+2));if(d<2.2){b.st="sit";b.lat=b.tgt.lat;b.lng=b.tgt.lng;b.tt=t+4500+rnd()*5000;b.sing=t+800}}
+    if(Math.hypot((b.lat-ctr.lat)*my,(b.lng-ctr.lng)*mx)>650){birds.splice(i,1);continue}}
+   else if(b.st==="sit"&&t>b.tt){b.st="fly";b.tgt=null;b.ang=rnd()*6.283;b.sp=8+rnd()*4;b.tt=t+9000+rnd()*14000}
+   const q=map.latLngToContainerPoint([b.lat,b.lng]);if(q.x<-30||q.y<-30||q.x>W+30||q.y>H+30)continue;
+   if(b.st==="sit"){g.fillStyle="#2c2622";g.beginPath();g.ellipse(q.x,q.y-cs*.4,cs*.2,cs*.14,0,0,6.283);g.fill();continue}
+   const fl=Math.sin(t/55+b.ph*3)*.9,a=-b.ang;g.save();g.translate(q.x+cs*.5,q.y+cs*.7);g.rotate(a);g.fillStyle="rgba(0,0,0,.16)";g.beginPath();g.ellipse(0,0,cs*.3,cs*.12,0,0,6.283);g.fill();g.restore();
+   g.save();g.translate(q.x,q.y);g.rotate(a);g.fillStyle="#2a2522";g.beginPath();g.ellipse(0,0,cs*.32,cs*.1,0,0,6.283);g.fill();
+   for(const sd of[-1,1]){g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(-cs*.1,sd*cs*(.3+.35*fl),-cs*.28,sd*cs*(.4+.5*fl));g.quadraticCurveTo(cs*.05,sd*cs*.18,0,0);g.fill()}g.restore()}
+  tickSound(t,ctr)}
+ /* ---------- 5) الصوت: رياح · تغريد · ديك بعيد (مكاني · يحترم الكتم) ---------- */
+ const A={c:null,M:null,ok:0,wg:null,rg:null,nextB:0,nextR:performance.now()+90000,lastSet:0};
+ function aInit(){if(A.ok||typeof opt==="undefined"||!opt.sound)return;const c=ac();if(!c||!c.createBufferSource)return;A.c=c;A.M=c.createGain();A.M.gain.value=0;A.M.connect(c.destination);
+  const len=c.sampleRate*3,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);let b0=0,b1=0,b2=0;for(let i=0;i<len;i++){const w=rnd()*2-1;b0=.99765*b0+w*.099;b1=.963*b1+w*.2965;b2=.57*b2+w*1.05;d[i]=(b0+b1+b2+w*.18)*.11}
+  const s=c.createBufferSource();s.buffer=buf;s.loop=true;const lp=c.createBiquadFilter();lp.type="lowpass";lp.frequency.value=650;A.wg=c.createGain();A.wg.gain.value=0;s.connect(lp);lp.connect(A.wg);A.wg.connect(A.M);
+  const hp=c.createBiquadFilter();hp.type="bandpass";hp.frequency.value=3200;hp.Q.value=.7;A.rg=c.createGain();A.rg.gain.value=0;s.connect(hp);hp.connect(A.rg);A.rg.connect(A.M);s.start();A.ok=1}
+ function panner(lat,lng,P){const c=A.c,p=c.createPanner();p.panningModel="equalpower";p.distanceModel="inverse";p.refDistance=14;p.maxDistance=500;p.rolloffFactor=1.5;const dx=(lng-P.lng)*mx,dz=-(lat-P.lat)*my;if(p.positionX){p.positionX.value=dx;p.positionY.value=0;p.positionZ.value=dz}else p.setPosition(dx,0,dz);p.connect(A.M);return p}
+ function chirp(lat,lng,P){const c=A.c,p=panner(lat,lng,P),n=2+((rnd()*5)|0),f0=2300+rnd()*1900;let t=c.currentTime+.03;
+  for(let i=0;i<n;i++){const o=c.createOscillator(),e=c.createGain(),f=f0*(.85+rnd()*.35),du=.05+rnd()*.07;o.type="sine";o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*(rnd()<.5?1.35:.72),t+du);e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(.16,t+du*.3);e.gain.exponentialRampToValueAtTime(.0001,t+du);o.connect(e);e.connect(p);o.start(t);o.stop(t+du+.02);t+=du+.04+rnd()*.09}}
+ function rooster(P){const c=A.c,a=rnd()*6.283,p=panner(P.lat+Math.sin(a)*170/my,P.lng+Math.cos(a)*170/mx,P);let t=c.currentTime+.05;const fl=c.createBiquadFilter();fl.type="bandpass";fl.frequency.value=1100;fl.Q.value=1.2;fl.connect(p);
+  [[420,620,.28],[600,540,.2],[560,780,.22],[780,430,.7]].forEach(([f1,f2,du])=>{const o=c.createOscillator(),e=c.createGain();o.type="sawtooth";o.frequency.setValueAtTime(f1,t);o.frequency.linearRampToValueAtTime(f2,t+du*.8);e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(.09,t+.04);e.gain.exponentialRampToValueAtTime(.0001,t+du);o.connect(e);e.connect(fl);o.start(t);o.stop(t+du+.02);t+=du+.04})}
+ function tickSound(t,ctr){if(t-A.lastSet<400)return;A.lastSet=t;try{aInit();if(!A.ok)return;const c=A.c,now=c.currentTime,on=typeof opt!=="undefined"&&opt.sound&&!document.hidden,vo=typeof voiceOn!=="undefined"&&voiceOn,z=map.getZoom();
+  A.M.gain.setTargetAtTime(on&&z>=15?(vo?.18:.5):0,now,.4);if(!on||z<15)return;
+  const gs=gust(t),night=!!window.ZNIGHT;A.wg.gain.setTargetAtTime((.015+.06*gs)*(night?.6:1),now,.8);A.rg.gain.setTargetAtTime(.04*gs*gs*(vis.length?1:.3),now,.8);
+  const h=hourNow(),day=h>5.2&&h<18.8&&!night,P=L.latLng(typeof pos!=="undefined"&&pos?pos:ctr);
+  if(day&&t>A.nextB&&Q4.indexOf(qual())<3){A.nextB=t+5000+rnd()*11000;const sit=birds.filter(b=>b.st==="sit"),src=sit.length&&rnd()<.7?sit[(rnd()*sit.length)|0]:vis.length?vis[(rnd()*Math.min(vis.length,30))|0]:null;if(src){const d=Math.hypot((src.lat-P.lat)*my,(src.lng-P.lng)*mx);if(d<160)chirp(src.lat,src.lng,P)}}
+  if(h>5.5&&h<19&&t>A.nextR&&qual()!=="low"){A.nextR=t+150000+rnd()*180000;rooster(P)}}catch(e){}}
+ requestAnimationFrame(frame);
+ window.ZNAT={off(){off=true;g.clearRect(0,0,W,H)},on(){off=false},veg:()=>veg.length,birds:()=>birds.length};
+}catch(e){try{console.warn("znat",e)}catch(x){}}})();
+</script>
+
 </body>
 </html>
