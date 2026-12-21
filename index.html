@@ -5293,5 +5293,128 @@ window.__zwx={set(m,h){if(m)mode=m;if(h!=null)window.__zwxHour=h;wx.init=false},
 }catch(e){}})();
 
 </script>
+<!-- ===== 🧭 التفاعل مع العالم (2D): معالم · عناصر تُجمع · بيئة · دفتر المستكشف ===== -->
+<style id="zwi-style">
+#zwi{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);transform:translateX(-50%);z-index:1300;display:flex;flex-direction:column;gap:6px;align-items:center;direction:rtl}
+#zwi:empty{display:none}
+#zwi button{padding:7px 16px;min-height:40px;font-size:14px;animation:zvUp .25s ease-out}
+#zwn{position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 200px);z-index:1300;display:flex;flex-direction:column;gap:4px;pointer-events:none;direction:rtl;max-width:70vw}
+.zwc{background:#0b1721ee;border:1px solid #ffd23f88;color:#fff;border-radius:12px;padding:4px 10px;font:700 12px Tahoma,sans-serif;box-shadow:0 3px 10px #0008;animation:zvUp .25s ease-out,zwO .4s ease-in 3.2s forwards}
+@keyframes zwO{to{opacity:0;transform:translateY(-8px)}}
+.zwic{font-size:24px;line-height:1;text-align:center;filter:drop-shadow(0 2px 2px #000a) drop-shadow(0 0 6px #ffe27a);animation:zwB 1.6s ease-in-out infinite}
+body.nt .zwic{filter:drop-shadow(0 2px 2px #000a) drop-shadow(0 0 9px #9dffb0)}
+@keyframes zwB{50%{transform:translateY(-4px) scale(1.1)}}
+.zwic.zwg{animation:zwG .4s ease-out forwards}@keyframes zwG{to{transform:translateY(-22px) scale(1.6);opacity:0}}
+.zwlm{font-size:30px;line-height:1;text-align:center;filter:drop-shadow(0 0 10px #ffd23f) drop-shadow(0 2px 2px #000a);animation:zwB 2s ease-in-out infinite}
+.zwlm.nt{filter:drop-shadow(0 0 14px #ffb347)}
+.zwb{position:fixed;font-size:20px;z-index:1310;pointer-events:none;animation:zwF 3s ease-out forwards}
+@keyframes zwF{0%{opacity:0;transform:translate(0,0) scale(.5)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.1)}}
+body.q-low .zwic,body.q-low .zwlm{animation:none}
+@media(prefers-reduced-motion:reduce){.zwic,.zwlm,.zwb{animation:none}}
+#zwb{position:fixed;inset:0;z-index:2650;background:radial-gradient(120% 60% at 50% 0,#1d3347f8,#050a10fb 70%);display:flex;flex-direction:column;direction:rtl;color:#fff;font-family:Tahoma,sans-serif;animation:zvUp .25s ease-out}
+#zwb[hidden]{display:none}
+#zwb .h{padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;border-bottom:1px solid #ffd23f55;background:linear-gradient(#162d40,#0b1721);display:flex;align-items:center;gap:8px}#zwb .h b{flex:1;font-size:18px;color:#ffd23f}
+#zwb .m{flex:1;overflow:auto;padding:8px}
+#zwb .s{color:#ffd23f;font-size:14px;margin:10px 2px 4px}
+#zwb .r{display:flex;justify-content:space-between;gap:8px;background:#0b1721cc;border:1px solid #ffffff22;border-radius:10px;padding:6px 10px;margin:3px 0;font-size:13px}#zwb .r.ok{border-color:#7dff6e88}
+#zwb .bar{height:12px;border-radius:8px;background:#0008;border:1px solid #ffd23f55;overflow:hidden;margin:4px 0}#zwb .bar i{display:block;height:100%;background:linear-gradient(90deg,#2ecc40,#ffd23f)}
+</style>
+<script>
+(function(){try{
+ const $$=i=>document.getElementById(i);
+ const mk=(t,css,txt)=>{const e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e};
+ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},sv_=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+ const G=f=>{try{return f()}catch(e){return undefined}};
+ const bt=(t,f,css)=>{const b=document.createElement("button");b.type="button";b.textContent=t;if(css)b.style.cssText=css;b.onclick=f;return b};
+ const SLOT=10*60*1000,NI=8,PICK=14,CAP=40,LM_R=28,LAMP_MS=15*60*1000;
+ const IT={herb:["🌿",1,"عشبة"],orange:["🍊",1,"برتقالة"],flower:["🌸",1,"زهرة"],mush:["🍄",2,"فطر"],coin:["🪙",2,"قطعة ذهبية"],crate:["📦",5,"صندوق صغير"]};
+ const TY=[[/مسجد|جامع|زاوية/,"🕌","مكان للسكينة — خذ لحظة هدوء."],[/مقبرة/,"🤲","ادعُ لمن رحلوا."],[/ملعب|رياض|نادي/,"⚽","ساحة النشاط والحماس."],[/سوق|متجر|محل|دكان/,"🛒","قلب الحركة والتجارة."],[/مدرسة|ثانوية|متوسطة|ابتدائية|جامعة|معهد|اكمالية|إكمالية/,"🏫","مكان العلم والأصدقاء."],[/مستشفى|عيادة|صيدلية/,"🏥","الرعاية والإسعاف."],[/بنك|بريد/,"🏦","خدمات المدينة."],[/قهوة|مقهى|مطعم|بيتزا/,"☕","استراحة وطعام."],[/حي|حارة|ديڨول|ديقول|القزارنة|الڨزارنة|أولاد/,"🏘️","حيّ من أحياء زوي."]];
+ const norm=s=>String(s||"").replace(/[ڨگ]/g,"ق").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g,"");
+ const tyOf=n=>{for(const t of TY)if(t[0].test(n))return t;return[0,"📍","معلم من معالم زوي."]};
+ const lmKey=n=>String(Math.abs(G(()=>hsh(norm(n)))|0)%1000);
+ const dayK=()=>Math.floor((sv()+3600000)/864e5);
+ /* ---------- إشعارات صغيرة وصوت ---------- */
+ const feed=mk("div","");feed.id="zwn";document.body.append(feed);
+ function note(t){const c=mk("div","",t);c.className="zwc";feed.append(c);while(feed.children.length>3)feed.firstChild.remove();setTimeout(()=>c.remove(),3700)}
+ function ding(k){try{if(!opt.sound)return;const c=ac();if(!c)return;const t=c.currentTime,g=c.createGain();g.gain.value=.4;g.connect(c.destination);
+  const tone=(f,t0,d,ty,v)=>{const o=c.createOscillator(),gg=c.createGain();o.type=ty;o.frequency.value=f;gg.gain.setValueAtTime(.0001,t+t0);gg.gain.linearRampToValueAtTime(v,t+t0+.01);gg.gain.exponentialRampToValueAtTime(.001,t+t0+d);o.connect(gg);gg.connect(g);o.start(t+t0);o.stop(t+t0+d+.05)};
+  if(k==="take")[784,988].forEach((f,i)=>tone(f,i*.07,.18,"sine",.25));else if(k==="find")[523,659,784,1047].forEach((f,i)=>tone(f,i*.09,.25,"triangle",.25));
+  else if(k==="bird")for(let i=0;i<4;i++)tone(2400+Math.random()*700,i*.13,.09,"sine",.12);else if(k==="lamp")tone(330,0,.4,"triangle",.2);else tone(660,0,.12,"sine",.2)}catch(e){}}
+ /* ---------- حدّ جوائز اليوم (يحمي الاقتصاد) ---------- */
+ const capUsed=()=>{const s=ld("zwi_d_"+id,{});return s.d===dayK()?s.n|0:0};
+ function pay(n,why){const room=CAP-capUsed();if(room<=0){note("🎒 بلغت حدّ جوائز اليوم");return 0}const g=Math.min(n,room);sv_("zwi_d_"+id,{d:dayK(),n:capUsed()+g});G(()=>ZB.coins(g,why));return g}
+ const inv=()=>ld("zwi_i_"+id,{});
+ const addInv=k=>{const v=inv();v[k]=(v[k]|0)+1;sv_("zwi_i_"+id,v)};
+ /* ---------- المعالم: وصول + اكتشاف (محفوظ بالحساب في Firebase إن وُجدت القاعدة، ومحلياً دائماً) ---------- */
+ let DIS={},disId=null,cur=null,cdInfo=0;
+ const isDisc=k=>!!(DIS[k]||ld("zwi_l_"+id,{})[k]);
+ function setDisc(k){DIS[k]=1;const l=ld("zwi_l_"+id,{});l[k]=1;sv_("zwi_l_"+id,l);G(()=>db.ref("dis/"+id+"/"+k).set(1).catch(()=>{}))}
+ const lmList=()=>(typeof places!=="undefined"&&places&&places.length)?places.filter(q=>q&&q[0]&&isFinite(q[1])&&isFinite(q[2])):[];
+ function landmarks(){const L_=lmList();let best=null,bd=1e9;for(const q of L_){const d=map.distance(pos,[q[1],q[2]]);if(d<bd){bd=d;best=q}}
+  const near=best&&bd<=LM_R?best:null;
+  if(near&&(!cur||cur[0]!==near[0])){cur=near;const k=lmKey(near[0]),t=tyOf(near[0]);note(t[1]+" وصلت إلى: "+near[0]);ding("tick");
+   if(!isDisc(k)){setDisc(k);const g=G(()=>(ZB.coins(3,"اكتشاف معلم"),3))||0;setTimeout(()=>{note("🧭 اكتشاف جديد! "+near[0]+(g?" (+"+g+" 🪙)":""));ding("find")},700)}}
+  else if(!near&&cur)cur=null}
+ /* ---------- عناصر تُجمع على الطرق (متجددة كل 10 دقائق) ---------- */
+ let SL=-1,RD=false,PT=[],MK={},coll=[];
+ const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ function gen(sl,rd){const r=rng(sl*7919+101),out=[],ls=rd?roadLines:null;
+  for(let i=0;i<NI;i++){let la=null,ln=null;
+   if(ls){for(let k=0;k<30&&la==null;k++){const l=ls[Math.floor(r()*ls.length)];if(!l||!l.length)continue;const p=l[Math.floor(r()*l.length)];if(map.distance(CENTER,[p[1],p[0]])<=520){la=p[1];ln=p[0]}}}
+   if(la==null){const a=r()*6.283,d=Math.sqrt(r())*450;la=CENTER[0]+Math.cos(a)*d/111320;ln=CENTER[1]+Math.sin(a)*d/(111320*cosL)}
+   const q=r();out.push({i,la,ln,ty:q<.3?"herb":q<.55?"orange":q<.75?"flower":q<.88?"mush":q<.96?"coin":"crate"})}
+  return out}
+ function clearMk(){for(const i in MK){map.removeLayer(MK[i]);delete MK[i]}}
+ function put(p){const m=L.marker([p.la,p.ln],{icon:L.divIcon({className:"",html:'<div class="zwic">'+IT[p.ty][0]+'</div>',iconSize:[30,30],iconAnchor:[15,15]}),interactive:false,zIndexOffset:120}).addTo(map);MK[p.i]=m}
+ function refresh(){const sl=Math.floor(sv()/SLOT),rd=!!(G(()=>roadReady)&&G(()=>roadLines.length));if(sl===SL&&rd===RD)return;SL=sl;RD=rd;
+  const s=ld("zwi_c_"+id,{});coll=s.s===sl?(s.c||[]):[];clearMk();PT=gen(sl,rd);PT.forEach(p=>{if(coll.indexOf(p.i)<0)put(p)})}
+ function take(p){if(coll.indexOf(p.i)>=0)return;coll.push(p.i);sv_("zwi_c_"+id,{s:SL,c:coll});
+  const m=MK[p.i];if(m){const e=m.getElement&&m.getElement(),z=e&&e.firstChild;if(z)z.classList.add("zwg");setTimeout(()=>{map.removeLayer(m)},420);delete MK[p.i]}
+  const it=IT[p.ty],g=pay(it[1],it[2]);addInv(p.ty);if(g)note(it[0]+" "+it[2]+" +"+g+" 🪙");else note(it[0]+" "+it[2]);ding("take")}
+ /* ---------- تفاعلات بيئية بسيطة (طقس + ليل + نهار) ---------- */
+ const cd={bird:0,lamp:0,rain:0},lamps=[];
+ const wxName=()=>G(()=>__zwx.wx.name)||"clear";
+ function floatBirds(){try{const p=map.latLngToContainerPoint(pos),r=$$("wrap").getBoundingClientRect(),x=r.left+p.x,y=r.top+p.y;
+  for(let i=0;i<6;i++){const s=mk("span","left:"+x+"px;top:"+y+"px;--dx:"+((Math.random()-.5)*160)+"px;--dy:"+(-40-Math.random()*90)+"px;animation-delay:"+(i*.12)+"s","🐦");s.className="zwb";document.body.append(s);setTimeout(()=>s.remove(),3300)}}catch(e){}}
+ const ACT={
+  info:()=>{if(!cur)return;const t=tyOf(cur[0]);note(t[1]+" "+cur[0]+": "+t[2]);ding("tick")},
+  bird:()=>{if(Date.now()<cd.bird)return;cd.bird=Date.now()+3*60*1000;floatBirds();ding("bird");const g=pay(1,"أطعمت الطيور");note("🐦 أطعمت الطيور — ما أجمل الهدوء"+(g?" (+"+g+" 🪙)":""))},
+  lamp:()=>{if(Date.now()<cd.lamp)return;while(lamps.length&&lamps[0].t<Date.now()){map.removeLayer(lamps.shift().m)}if(lamps.length>=3){map.removeLayer(lamps.shift().m)}
+   cd.lamp=Date.now()+60*1000;const m=L.marker(pos,{icon:L.divIcon({className:"",html:'<div class="zwlm nt">🏮</div>',iconSize:[34,34],iconAnchor:[17,17]}),interactive:false,zIndexOffset:90}).addTo(map);lamps.push({m,t:Date.now()+LAMP_MS});ding("lamp");note("🏮 أشعلت فانوساً — يدوم 15 دقيقة")},
+  rain:()=>{if(Date.now()<cd.rain)return;cd.rain=Date.now()+2*60*1000;addInv("water");const g=pay(1,"ماء المطر");ding("take");note("💧 جمعت ماء المطر"+(g?" (+"+g+" 🪙)":""))}};
+ /* ---------- زر التفاعل السياقي ---------- */
+ const box=mk("div","");box.id="zwi";document.body.append(box);let lastSig="";
+ function prompts(){const l=[];const blocked_=G(()=>ZG.hs||ZG.dead);if(blocked_){box.textContent="";lastSig="";return}
+  const night=!!window.ZNIGHT,w=wxName(),now=Date.now();
+  if(cur)l.push(["info","📜 "+tyOf(cur[0])[1]+" "+String(cur[0]).slice(0,18)]);
+  if(!night&&(w==="clear"||w==="cloudy")&&now>cd.bird)l.push(["bird","🐦 أطعم الطيور"]);
+  if(night&&now>cd.lamp)l.push(["lamp","🏮 أشعل فانوساً"]);
+  if((w==="rain"||w==="storm")&&now>cd.rain)l.push(["rain","💧 اجمع ماء المطر"]);
+  const sh=l.slice(0,2),sig=sh.map(x=>x[0]+x[1]).join("|");if(sig===lastSig)return;lastSig=sig;box.textContent="";
+  sh.forEach(([k,t])=>box.append(bt(t,()=>{ACT[k]();lastSig="";prompts()})))}
+ /* ---------- دفتر المستكشف ---------- */
+ const win=mk("div","");win.id="zwb";win.hidden=true;document.body.append(win);
+ function book(){win.textContent="";const h=mk("div","");h.className="h";h.append(mk("b","","🧭 دفتر المستكشف"),bt("✖",()=>{win.hidden=true},"padding:5px 12px;min-height:36px"));win.append(h);
+  const m=mk("div","");m.className="m";win.append(m);const sec=t=>{const d=mk("div","",t);d.className="s";m.append(d)};
+  const L_=lmList(),found=L_.filter(q=>isDisc(lmKey(q[0]))).length;
+  sec("📍 المعالم المكتشفة: "+found+" / "+L_.length);const bar=mk("div","");bar.className="bar";const f=mk("i","");f.style.width=(L_.length?found/L_.length*100:0)+"%";bar.append(f);m.append(bar);
+  if(!L_.length)m.append(mk("div","opacity:.7;font-size:13px","لا توجد معالم محمّلة بعد."));
+  L_.slice().sort((a,b)=>(isDisc(lmKey(b[0]))?1:0)-(isDisc(lmKey(a[0]))?1:0)).forEach(q=>{const ok=isDisc(lmKey(q[0])),r=mk("div","");r.className="r"+(ok?" ok":"");r.append(mk("span","",tyOf(q[0])[1]+" "+(ok?q[0]:"معلم غير مكتشف")),mk("span","",ok?"✅":"🔒"));m.append(r)});
+  sec("🎒 حقيبتي");const iv=inv(),keys=Object.keys(IT).concat(["water"]);let any=0;
+  keys.forEach(k=>{if(!iv[k])return;any=1;const r=mk("div","");r.className="r";r.append(mk("span","",(k==="water"?"💧 ماء المطر":IT[k][0]+" "+IT[k][2])),mk("b","",String(iv[k])));m.append(r)});
+  if(!any)m.append(mk("div","opacity:.7;font-size:13px","التقط العناصر المتناثرة على الطرق لتظهر هنا."));
+  sec("🪙 جوائز اليوم: "+capUsed()+" / "+CAP);const b2=mk("div","");b2.className="bar";const f2=mk("i","");f2.style.width=Math.min(100,capUsed()/CAP*100)+"%";b2.append(f2);m.append(b2);
+  win.hidden=false}
+ const br=$$("bar");if(br)br.append(bt("🧭 المستكشف",()=>{if(started)book();else toast("ادخل المدينة أولاً")}));
+ /* ---------- الحلقة ---------- */
+ setInterval(()=>{try{if(!(started&&pos&&map&&id))return;
+  if(disId!==id){disId=id;DIS={};G(()=>db.ref("dis/"+id).on("value",s=>{DIS=s.val()||{}},()=>{}))}
+  refresh();
+  for(const p of PT){if(coll.indexOf(p.i)>=0)continue;if(map.distance(pos,[p.la,p.ln])<=PICK)take(p)}
+  landmarks();prompts();
+  while(lamps.length&&lamps[0].t<Date.now())map.removeLayer(lamps.shift().m)}catch(e){}},1000);
+}catch(e){console.error(e)}})();
+</script>
+
 </body>
 </html>
