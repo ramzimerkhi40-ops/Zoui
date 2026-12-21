@@ -536,7 +536,7 @@ function buildCharFallback(p,cls,on){
  const hair=document.createElementNS("http://www.w3.org/2000/svg","svg");hair.setAttribute("viewBox","0 0 64 96");hair.setAttribute("class","cf");hair.innerHTML=`<path d="M23 14 Q24 4 32 4 Q42 4 42 14 L40 19 Q37 12 31 13 Q26 12 23 19Z" fill="${hairColor}" opacity=".95"/>`;
  cw.append(body);cw.append(head);cw.append(hair);
  a.innerHTML='<div class="gsh"></div>';a.append(cw);
- const z3c=document.createElement("canvas");z3c.className="z3d-canvas";z3c.width=128;z3c.height=156;cw.append(z3c);a.dataset.z3dAvatar="1";
+ const z3c=document.createElement("canvas");z3c.className="z3d-canvas";z3c.width=128;z3c.height=156;cw.append(z3c);a.dataset.z3dAvatar="1";a.dataset.z3dOutfit=String(outfit);
  if(okPh(p.ph)){const zp=document.createElement("div");zp.className="zph";const im=document.createElement("img");im.src=p.ph;im.alt="صورة اللاعب";zp.append(im);a.append(zp)}
  if(p.mh>0){const hb=document.createElement("div");hb.className="zhp";hb.innerHTML='<u><i style="width:'+Math.max(0,Math.min(100,100*(p.hp==null?p.mh:p.hp)/p.mh))+'%"></i></u>'+(p.vs?"<s>🛡️</s>":"");a.append(hb)}
  if(p.hs>0){const hs=document.createElement("div");hs.className="zhs";hs.textContent="🏥 إنعاش";a.append(hs)}
@@ -558,7 +558,7 @@ function buildChar(p,cls,on){
  const C=palette[outfit],a=document.createElement('div');a.className='walkchar human3d z3real'+(on===null?'':on?' on':' off')+(cls==='me'?' mine':'');
  a.style.setProperty('--dl',(-Math.random()*5).toFixed(2)+'s');if(p.v&&on)a.classList.add('talk');
  const cv=document.createElement('canvas');cv.className='z3canvas';cv.width=128;cv.height=192;cv.setAttribute('aria-hidden','true');a.append(cv);
- const glbCanvas=document.createElement("canvas");glbCanvas.className="z3d-canvas";glbCanvas.width=128;glbCanvas.height=156;a.append(glbCanvas);a.dataset.z3dAvatar="1";
+ const glbCanvas=document.createElement("canvas");glbCanvas.className="z3d-canvas";glbCanvas.width=128;glbCanvas.height=156;a.append(glbCanvas);a.dataset.z3dAvatar="1";a.dataset.z3dOutfit=String(outfit);
  const renderer=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.setSize(128,192,false);renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
  const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(29,64/96,.1,30);camera.position.set(0,2.05,5.9);camera.lookAt(0,1.08,0);
  scene.add(new THREE.HemisphereLight(0xeaf2ff,0x514033,2.0));const key=new THREE.DirectionalLight(0xffe1c1,3.1);key.position.set(-3.5,5,4);scene.add(key);const fill=new THREE.DirectionalLight(0x9bbcff,1.1);fill.position.set(3,2,2);scene.add(fill);const rim=new THREE.DirectionalLight(0xffffff,1.4);rim.position.set(0,3,-3);scene.add(rim);
@@ -4531,20 +4531,20 @@ body.zbt-pgold #toast,body.zbt-pgold .nc{border-color:#ffd23f}body.zbt-pnight #t
 const MODEL_URL="./zoui/erik-idle.glb";
 const CLIP_FILES={walk:"erik-walk",run:"erik-jog",slide:"erik-sliding",death:"erik-death"}; /* ./zoui/<name>.glb أو مضمّنة في window.ZOUI_ERIK_CLIPS */
 (function(){
-const VER="erik-v4";
+const VER="erik-v5";
 function badge(txt,ok){try{let b=document.getElementById("zerikb");if(!b){b=document.createElement("div");b.id="zerikb";b.style.cssText="position:fixed;left:6px;bottom:30px;z-index:99999;padding:5px 9px;border-radius:9px;font:12px Tahoma,sans-serif;color:#fff;max-width:80vw;direction:rtl";b.onclick=()=>b.remove();(document.body||document.documentElement).append(b)}b.style.background=ok?"#1b7f3b":"#a32020";b.textContent=txt;if(ok)setTimeout(()=>{try{b.remove()}catch(e){}},6000)}catch(e){}}
 try{
 if(!window.THREE||!window.__ZL){badge("Erik: المكتبات لم تُحمَّل (THREE/GLTF)",false);return}
 const THREE=window.THREE,GLTFLoader=window.__ZL.GLTFLoader,cloneSkeleton=window.__ZL.cloneSkeleton;
 const loader=new GLTFLoader(), avatars=new Map(), clock=new THREE.Clock();
-const MAX_AVATARS=7, pool=[];
+const MAX_AVATARS=10, pool=[];
 let source=null, idleClip=null, loadFailed=false;
 const clips={};
 
 function makeRenderer(canvas){
  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
- renderer.setSize(192,234,false); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.setClearColor(0,0);
+ renderer.setPixelRatio(1);
+ renderer.setSize(128,156,false); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.setClearColor(0,0);
  const scene=new THREE.Scene();
  scene.add(new THREE.HemisphereLight(0xffffff,0x536071,2.1));
  const key=new THREE.DirectionalLight(0xfff1de,2.6);key.position.set(2,4,5);scene.add(key);
@@ -4563,9 +4563,9 @@ const BONES={
 const SHIRT_B=new Set(["spine_01","spine_02","spine_03","clavicle_l","clavicle_r","upperarm_l","upperarm_r"]);
 const PANTS_B=new Set(["pelvis","thigh_l","thigh_r","calf_l","calf_r"]);
 const SHOE_B=new Set(["foot_l","foot_r","ball_l","ball_r","ball_leaf_l","ball_leaf_r"]);
-const OUTFITS=[ /* قميص, بنطال, حذاء */
- ["#254b78","#232a36","#10151b"],["#e8e2d6","#3b3b42","#2a2018"],["#087c43","#202631","#10151b"],
- ["#b92331","#1d2433","#e8e8e8"],["#655078","#2c2a26","#10151b"]];
+const OUTFITS=[ /* قميص, بنطال, حذاء — نفس ألوان ألبسة اللعبة */
+ ["#254b78","#202b3b","#10151b"],["#e8e2d6","#34343a","#10151b"],["#087c43","#202b3b","#10151b"],
+ ["#202631","#202b3b","#10151b"],["#334e78","#202b3b","#10151b"]];
 function prepareCloth(root){
  root.traverse(o=>{
   if(!o.isSkinnedMesh||!o.geometry||o.geometry.getAttribute("aCl"))return;
@@ -4578,11 +4578,11 @@ function prepareCloth(root){
   g.setAttribute("aCl",new THREE.BufferAttribute(arr,3));o.userData.cloth=1;
  });
 }
-function dress(mesh,outfit){
+function dress(mesh,outfit,list){
  const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];
  const o=OUTFITS[Math.max(0,Math.min(OUTFITS.length-1,outfit|0))];
  mats.forEach(mt=>{
-  const u={uShirt:{value:new THREE.Color(o[0])},uPants:{value:new THREE.Color(o[1])},uShoe:{value:new THREE.Color(o[2])}};
+  const u={uShirt:{value:new THREE.Color(o[0])},uPants:{value:new THREE.Color(o[1])},uShoe:{value:new THREE.Color(o[2])}};list.push(u);
   mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aCl;varying vec3 vCl;").replace("#include <begin_vertex>","#include <begin_vertex>\nvCl=aCl;");
    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vCl;uniform vec3 uShirt;uniform vec3 uPants;uniform vec3 uShoe;")
@@ -4591,16 +4591,18 @@ function dress(mesh,outfit){
  });
 }
 
+function readOutfit(el){const d=el.dataset.z3dOutfit;const v=d!=null&&d!==""?+d:0;return Math.max(0,Math.min(OUTFITS.length-1,v|0));}
+function setOutfit(s,idx){const o=OUTFITS[idx];s.outfit=idx;s.uni.forEach(u=>{u.uShirt.value.set(o[0]);u.uPants.value.set(o[1]);u.uShoe.value.set(o[2]);});}
 function mount(el){
  if(!source||!el||avatars.has(el)||avatars.size>=MAX_AVATARS)return;
  const canvas=el.querySelector(".z3d-canvas");if(!canvas)return;
  const mine=el.classList.contains("mine");
  const pi=pool.findIndex(s=>s.mine===mine);
- if(pi>=0){const s=pool.splice(pi,1)[0];canvas.replaceWith(s.renderer.domElement);s.el=el;avatars.set(el,s);el.classList.add("z3d-ready");return;}
+ if(pi>=0){const s=pool.splice(pi,1)[0];canvas.replaceWith(s.renderer.domElement);s.el=el;const oc=readOutfit(el);if(oc!==s.outfit)setOutfit(s,oc);avatars.set(el,s);el.classList.add("z3d-ready");const oldc=el.querySelector(".z3canvas");if(oldc)oldc.remove();return;}
  try{
   const {renderer,scene,camera}=makeRenderer(canvas), model=cloneSkeleton(source);
-  const outfit=el.dataset.z3dOutfit!=null?+el.dataset.z3dOutfit:(el.classList.contains("mine")?2:0);
-  model.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();if(o.userData.cloth)dress(o,outfit);}});
+  const outfit=readOutfit(el),uni=[];
+  model.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();if(o.userData.cloth)dress(o,outfit,uni);}});
   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
   model.position.sub(center);model.position.y-=bounds.min.y-center.y;model.scale.setScalar(1.72/Math.max(size.y,.01));
   const pivot=new THREE.Group();pivot.add(model);scene.add(pivot);
@@ -4608,15 +4610,15 @@ function mount(el){
   const rig={};for(const k in BONES)rig[k]=byName[BONES[k]]||null;
   const mixer=new THREE.AnimationMixer(model);
   const actions={};
-  const st={mine,renderer,scene,camera,pivot,model,rig,mixer,actions,cur:null,yaw:0,targetYaw:0,phase:Math.random()*6,speed:0,run:0,sit:0,fly:0,moving:false,running:false,sitting:false,flying:false,baseY:model.position.y,el,runT:0,slideT:0,deadChk:0,dead:false,forceDeath:0,wasMoving:false};
+  const st={uni,outfit,vis:true,visT:0,mine,el,renderer,scene,camera,pivot,model,rig,mixer,actions,cur:null,yaw:0,targetYaw:0,phase:Math.random()*6,speed:0,run:0,sit:0,fly:0,moving:false,running:false,sitting:false,flying:false,baseY:model.position.y,el,runT:0,slideT:0,deadChk:0,dead:false,forceDeath:0,wasMoving:false};
   if(idleClip){const a=mixer.clipAction(idleClip);a.play();a.time=Math.random()*idleClip.duration;actions.idle=a;st.cur="idle";}
-  avatars.set(el,st);el.classList.add("z3d-ready");
+  avatars.set(el,st);el.classList.add("z3d-ready");const oldc=el.querySelector(".z3canvas");if(oldc)oldc.remove();
  }catch(e){badge("Erik: فشل إنشاء الشخصية — "+String(e&&e.message||e).slice(0,70),false);console.warn("Zoui 3D avatar setup failed",e);}
 }
 function dispose(s){try{s.mixer.stopAllAction();s.renderer.dispose();s.renderer.forceContextLoss();}catch(e){}}
-function sweep(){for(const [el,s] of [...avatars]){if(!el.isConnected){avatars.delete(el);pool.push(s);}}while(pool.length>3)dispose(pool.shift());}
+function sweep(){for(const [el,s] of [...avatars]){if(!el.isConnected){avatars.delete(el);pool.push(s);}}while(pool.length>6)dispose(pool.shift());}
 let scanQ=0;
-function scan(){sweep();document.querySelectorAll('.walkchar[data-z3d-avatar="1"]').forEach(mount);}
+function scan(){sweep();for(const [el,s] of avatars){const oc=readOutfit(el);if(oc!==s.outfit)setOutfit(s,oc);}document.querySelectorAll('.walkchar[data-z3d-avatar="1"]').forEach(mount);}
 
 /* ---------- تحميل الملفات ---------- */
 function b64ToBuf(b){const s=atob(b),n=s.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=s.charCodeAt(i);return u.buffer;}
@@ -4696,10 +4698,15 @@ function animateRig(a,dt){
  const bob=Math.abs(Math.sin(ph))*.018*s;
  a.model.position.y=a.baseY+bob-sitK*.26+flyK*.18;
 }
-function render(){requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);for(const a of avatars.values()){
- const delta=Math.atan2(Math.sin(a.targetYaw-a.yaw),Math.cos(a.targetYaw-a.yaw));a.yaw+=delta*(1-Math.exp(-dt*9));a.pivot.rotation.y=a.yaw;
- animateRig(a,dt);a.renderer.render(a.scene,a.camera);
-}}
+let acc=0;
+function isVisible(el){if(!el.isConnected||!el.getClientRects().length)return false;const r=el.getBoundingClientRect();return r.bottom>-20&&r.top<innerHeight+20&&r.right>-20&&r.left<innerWidth+20;}
+function render(){requestAnimationFrame(render);acc+=Math.min(clock.getDelta(),.1);if(acc<.032)return;const dt=Math.min(acc,.05);acc=0;
+ for(const a of avatars.values()){
+  a.visT-=dt;if(a.visT<=0){a.visT=.4;a.vis=isVisible(a.el);}
+  const delta=Math.atan2(Math.sin(a.targetYaw-a.yaw),Math.cos(a.targetYaw-a.yaw));a.yaw+=delta*(1-Math.exp(-dt*9));a.pivot.rotation.y=a.yaw;
+  if(!a.vis)continue;
+  animateRig(a,dt);a.renderer.render(a.scene,a.camera);
+ }}
 render();
 }catch(e){badge("Erik: خطأ — "+String(e&&e.message||e).slice(0,80),false)}
 })();
