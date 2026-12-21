@@ -2801,8 +2801,20 @@ if(prof&&prof.n&&prof.ph&&prof.id){devAdd(prof.id);startGame()}else{oldProf=prof
   if(!started){toast("ادخل المدينة أولاً");return}
   panel("🏙️ مدينتي",b=>{
    const n=claimable();
-   [["📜 مهام اليوم"+(n?" 🔔"+n:""),missions],["🪙 المتجر",store],["🏠 منزلي",()=>house(id)],["🏆 الترتيب",()=>board("l")]].forEach(x=>b.append(btn(x[0],x[1],";display:block;width:100%;font-size:16px;padding:13px")))})}
+   [["📜 مهام اليوم"+(n?" 🔔"+n:""),missions],["🪙 المتجر",store],["🏠 منزلي",()=>house(id)],["🎒 حقيبتي",bag],["🏆 الترتيب",()=>board("l")]].forEach(x=>b.append(btn(x[0],x[1],";display:block;width:100%;font-size:16px;padding:13px")))})}
 
+ /* ---------- 🎒 حقيبتي: ملخص ما تملكه (قراءة فقط) ---------- */
+ function bag(){
+  panel("🎒 حقيبتي",b=>{
+   const G=window.ZG||{},row=(i,t,v)=>{const r=mk("div","");r.className="zu-row";r.append(mk("span","font-size:22px",i),mk("b","",t),mk("span","color:#ffd23f",String(v)));b.append(r)};
+   row("🪙","العملات",bal());row("💎","الجواهر",G.g|0);
+   if(G.mh){row("❤️","الصحة",Math.round(G.hp)+"/"+Math.round(G.mh));const br=mk("div","");br.className="zu-bar";const f=mk("i","");f.style.width=Math.min(100,G.hp/G.mh*100)+"%";br.append(f);b.append(br)}
+   row("🛡️","الستر",G.vs>0?"مستوى "+G.vs:"لا يوجد");row("🐕","الكلب",G.dg>0?"مستوى "+G.dg:"لا يوجد");
+   b.append(mk("div","text-align:right;margin:10px 4px 2px;font-weight:bold","🛋️ أثاثي وأغراضي"));
+   const g=mk("div","");g.className="zu-grid";let n=0;
+   Object.keys(ALL).forEach((k,i)=>{const x=ALL[k],has=!!(E.it&&E.it[k]);if(x.p===0&&!has)return;const c=mk("div","");c.className="zu-it"+(has?"":" no");c.style.animationDelay=(i*25)+"ms";c.append(mk("i","",x.i||"📦"),mk("span","",x.n||k));g.append(c);if(has)n++});
+   b.append(g);b.append(mk("div","font-size:12px;opacity:.75",n+" عنصر مملوك — اشترِ المزيد من 🪙 المتجر"));
+   b.append(btn("🪙 المتجر",store,";width:100%;margin-top:8px"))})}
  /* ---------- المهام اليومية (4) ---------- */
  const MIS=[
   {k:"walk",t:"🚶 امشِ 1000 متر",g:1000,r:25},{k:"meet",t:"👋 افتح بطاقات 3 لاعبين مختلفين",g:3,r:20},
@@ -5416,5 +5428,84 @@ body.q-low .zwic,body.q-low .zwlm{animation:none}
 }catch(e){console.error(e)}})();
 </script>
 
+<style id="zui2-style">
+/* ===== ZOUI UI2: طبقة تحسين الواجهة (2D فقط) — لا تغيّر الخريطة ولا الوظائف ===== */
+:root{--zg:#ffd23f;--zr:14px;--zs:env(safe-area-inset-bottom,0px)}
+/* HUD الصحة والمعلومات */
+#zhud{position:absolute;top:36px;left:8px;z-index:1090;pointer-events:none;display:none;flex-direction:column;gap:4px;width:148px;direction:rtl;font:bold 12px Tahoma,sans-serif;color:#fff;animation:zuFade .35s ease-out}
+#zhud.on{display:flex}
+#zhud .hb{position:relative;height:20px;border-radius:12px;background:#0b1721d9;border:1px solid #ffd23f66;box-shadow:0 2px 10px #0009;overflow:hidden;backdrop-filter:blur(4px)}
+#zhud .hb i{position:absolute;top:0;bottom:0;right:0;left:auto;width:100%;border-radius:12px;background:linear-gradient(90deg,#1fa84a,#5be37d);transition:width .5s cubic-bezier(.2,.9,.3,1),background .4s}
+#zhud .hb.mid i{background:linear-gradient(90deg,#d99a00,#ffd23f)}
+#zhud .hb.low i{background:linear-gradient(90deg,#c0281c,#ff5a4a);animation:zuPulse 1s infinite}
+#zhud .hb b{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;height:100%;padding:0 8px;text-shadow:0 1px 2px #000}
+#zhud .hs{display:flex;gap:4px;flex-wrap:wrap}
+#zhud .hs span{background:#0b1721d9;border:1px solid #ffd23f55;border-radius:10px;padding:2px 8px;box-shadow:0 2px 8px #0008;backdrop-filter:blur(4px)}
+#zhud .hs .warn{border-color:#ff5a4a;color:#ffb3ab}
+/* شريحة العملات */
+#wrap>div[style*="top:36px"][style*="right:8px"]{background:#0b1721d9!important;border:1px solid #ffd23f77;box-shadow:0 2px 10px #0009;backdrop-filter:blur(4px);transition:transform .12s;min-height:20px}
+#wrap>div[style*="top:36px"][style*="right:8px"]:active{transform:scale(.95)}
+/* الأزرار */
+button{border-radius:14px}
+#bar button,#opts button,#chat button,#room button,#pcard button,#fit button,#prof button,#login button,#codecard button,#wrap>div[style*="1420"] button{min-height:40px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#bar button{background:linear-gradient(#2e4d66,#1b3347)!important;color:#fff!important;border:1px solid #ffd23f66;text-shadow:0 1px 2px #000;box-shadow:0 2px 0 #0b1721,0 4px 10px #0007,inset 0 1px 0 #ffffff22}
+#bar button:active{filter:brightness(1.25)}
+#close,#pgo,#lgo,#ccgo,#rsend,#send{background:linear-gradient(#ffe680,#ffc21a)}
+/* قائمة الخيارات: شبكة مرتبة + مفاتيح تبديل */
+#opts{padding:16px 14px calc(16px + var(--zs))}
+#opts:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+#opts>h2{grid-column:1/-1;margin:0 0 4px;font-size:20px;color:var(--zg);text-shadow:0 2px 8px #000}
+#opts>label{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0!important;padding:10px 12px;border-radius:var(--zr);background:#ffffff12;border:1px solid #ffffff1c;text-align:right;font-size:14px}
+#opts>label select{max-width:55%;margin:0;padding:6px 8px}
+#opts>button{margin:0!important;padding:10px 6px!important;font-size:13px!important;min-height:46px;line-height:1.2}
+#opts>button:last-child,#opts>#close{grid-column:1/-1;font-size:15px!important;position:sticky;bottom:0}
+#opts input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;border-radius:14px;background:#4a5d6c;position:relative;margin:0;transition:background .2s;order:2}
+#opts input[type=checkbox]::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0008;transition:transform .2s cubic-bezier(.2,.9,.3,1.3)}
+#opts input[type=checkbox]:checked{background:#2ecc40}
+#opts input[type=checkbox]:checked::after{transform:translateX(-18px)}
+/* النوافذ والانتقالات */
+#wrap>div[style*="1420"]>div{max-height:88dvh;border-radius:22px!important;scrollbar-width:thin}
+#wrap>div[style*="1420"]>div>*{animation:zuFade .22s ease-out both}
+#wrap>div[style*="1420"]>div>button{display:block}
+#wrap>div[style*="1420"]:not([hidden]){animation:zuBg .2s ease-out}
+.zu-row{display:flex;align-items:center;gap:8px;background:#ffffff0f;border:1px solid #ffffff18;border-radius:12px;padding:8px 10px;margin:5px 0;text-align:right}
+.zu-row b{flex:1}
+.zu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin:6px 0}
+.zu-it{background:#ffffff12;border:1px solid #ffd23f44;border-radius:12px;padding:8px 2px;font-size:11px;animation:zuPop .3s both}
+.zu-it i{display:block;font-style:normal;font-size:26px;line-height:32px}
+.zu-it.no{opacity:.35;filter:grayscale(1)}
+.zu-bar{height:10px;border-radius:6px;background:#0008;overflow:hidden;margin:4px 0}
+.zu-bar>i{display:block;height:100%;background:linear-gradient(90deg,#1fa84a,#5be37d)}
+@keyframes zuFade{from{opacity:0;transform:translateY(8px)}}
+@keyframes zuPop{from{opacity:0;transform:scale(.85)}}
+@keyframes zuBg{from{opacity:0}}
+@keyframes zuPulse{50%{opacity:.6}}
+/* الهاتف */
+#bar{padding-bottom:calc(8px + var(--zs))}
+#minimap{bottom:calc(12px + var(--zs))}
+@media(max-width:420px){#zhud{width:132px}#opts:not([hidden]){gap:6px}}
+@media(orientation:landscape) and (max-height:480px){#zhud{top:30px}#opts>button{min-height:38px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+body.q-low #zhud .hb,body.q-low #zhud .hs span{backdrop-filter:none}
+</style>
+<script>
+/* ===== ZOUI UI2: HUD الصحة (قراءة فقط من ZG) ===== */
+(function(){try{
+ const wrap=document.getElementById("wrap");if(!wrap)return;
+ const h=document.createElement("div");h.id="zhud";
+ h.innerHTML='<div class="hb"><i></i><b><span>❤️</span><span class="hv">100/100</span></b></div><div class="hs"></div>';
+ wrap.append(h);
+ const bar=h.querySelector(".hb"),fill=h.querySelector("i"),hv=h.querySelector(".hv"),hs=h.querySelector(".hs");
+ let last="";
+ setInterval(()=>{try{
+  const G=window.ZG;if(!G||G.mh==null||typeof started!=="undefined"&&!started){h.classList.remove("on");return}
+  const hp=Math.max(0,Math.round(G.hp)),mh=Math.max(1,Math.round(G.mh)),p=Math.min(100,hp/mh*100);
+  const sig=[hp,mh,G.vs,G.dg,G.hs>0?1:0,G.dead?1:0,G.frz?1:0].join("|");if(sig===last)return;last=sig;
+  h.classList.add("on");fill.style.width=p+"%";bar.className="hb"+(p<25?" low":p<55?" mid":"");hv.textContent=hp+"/"+mh;
+  hs.textContent="";const add=(t,c)=>{const s=document.createElement("span");s.textContent=t;if(c)s.className=c;hs.append(s)};
+  if(G.vs>0)add("🛡️ ستر "+G.vs);if(G.dg>0)add("🐕 كلب "+G.dg);
+  if(G.dead)add("💀 خارج اللعب","warn");else if(G.hs>0)add("🏥 في المستشفى","warn")}catch(e){}},700);
+}catch(e){console.warn("zui2",e)}})();
+</script>
 </body>
 </html>
