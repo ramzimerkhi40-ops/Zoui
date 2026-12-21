@@ -338,16 +338,17 @@ const satSig=im=>{const cv=document.createElement("canvas");cv.width=cv.height=1
 /* حدّة المربعات (Unsharp 3×3): تُنفَّذ مرة واحدة لكل مربع عند إنشائه، فلا كلفة أثناء الحركة */
 const satSharpen=(g,a,e)=>{const w=256,d=g.getImageData(0,0,w,w),s=d.data,n=w*w,r=w*4;
  if(e>0){/* إزالة الضباب: تمديد التدرّج اللوني بين الشريحتين 2% و98% */
-  const h=new Uint32Array(256);for(let p=0;p<s.length;p+=4)h[(s[p]*.3+s[p+1]*.59+s[p+2]*.11)|0]++;
-  let c=0,lo=0,hi=255,sm=0;const t1=n*.02,t2=n*.98;for(let i=0;i<256;i++){c+=h[i];sm+=h[i]*i;if(c<t1)lo=i;if(c<=t2)hi=i}
-  const m=sm/n,f=Math.min(1.9,1+(255/Math.max(40,hi-lo)-1)*e);/* التمديد حول متوسط السطوع فلا يغمق الصورة */
-  if(f>1.02)for(let p=0;p<s.length;p+=4){s[p]=(s[p]-m)*f+m;s[p+1]=(s[p+1]-m)*f+m;s[p+2]=(s[p+2]-m)*f+m}}
+  const m=118,f=1+e*.3;/* تمديد ثابت لكل المربعات (بدل حساب كل مربع على حدة) فلا تظهر مربعات متفاوتة السطوع */
+  for(let p=0;p<s.length;p+=4){s[p]=(s[p]-m)*f+m;s[p+1]=(s[p+1]-m)*f+m;s[p+2]=(s[p+2]-m)*f+m}}
  if(a>0){const o=new Uint8ClampedArray(s),k=1+4*a;
   for(let y=1;y<w-1;y++){let p=y*r+4;for(let x=1;x<w-1;x++,p+=4){o[p]=s[p]*k-a*(s[p-4]+s[p+4]+s[p-r]+s[p+r]);o[p+1]=s[p+1]*k-a*(s[p-3]+s[p+5]+s[p-r+1]+s[p+r+1]);o[p+2]=s[p+2]*k-a*(s[p-2]+s[p+6]+s[p-r+2]+s[p+r+2])}}
+  const ix=(x,y)=>(Math.max(0,Math.min(w-1,y))*w+Math.max(0,Math.min(w-1,x)))*4;
+  const ed=(x,y)=>{const p=(y*w+x)*4,l=ix(x-1,y),rr=ix(x+1,y),u=ix(x,y-1),dd=ix(x,y+1);for(let c=0;c<3;c++)o[p+c]=s[p+c]*k-a*(s[l+c]+s[rr+c]+s[u+c]+s[dd+c])};
+  for(let i=0;i<w;i++){ed(i,0);ed(i,w-1);ed(0,i);ed(w-1,i)}
   g.putImageData(new ImageData(o,w,w),0,0)}else g.putImageData(d,0,0)};
 const satBad=im=>{try{const r=satSig(im);let bad=r.flat||SAT_BAD.has(r.h);
  if(!bad){const n=SAT_SEEN[r.h]=(SAT_SEEN[r.h]||0)+1;if(n>=3&&r.v<200){bad=true;SAT_BAD.add(r.h);try{localStorage.setItem("zsatbad",JSON.stringify([...SAT_BAD].slice(-20)))}catch(e){}}}return bad}catch(e){return false}};
-const SatHD=L.TileLayer.extend({createTile:function(c,done){
+const SatHD=L.TileLayer.extend({_initTile:function(t){L.TileLayer.prototype._initTile.call(this,t);const z=this.getTileSize();t.style.width=(z.x+1)+"px";t.style.height=(z.y+1)+"px"},createTile:function(c,done){
  const z=this._getZoomForUrl(),cv=document.createElement("canvas"),self=this;cv.width=cv.height=256;let fin=0;
  const end=()=>{if(!fin){fin=1;done(null,cv)}};
  const at=zz=>{const k=Math.pow(2,z-zz);return{k:k,u:L.Util.template(self._url,{x:Math.floor(c.x/k),y:Math.floor(c.y/k),z:zz})}};
@@ -2784,7 +2785,7 @@ if(prof&&prof.n&&prof.ph&&prof.id){devAdd(prof.id);startGame()}else{oldProf=prof
  /* ---------- شريحة العملات ---------- */
  const cp=mk("div","position:absolute;top:36px;right:8px;z-index:1400;background:#000b;color:#ffd23f;padding:5px 10px;border-radius:12px;font-size:14px;font-weight:bold;cursor:pointer","🪙 …");
  wrap.append(cp);
- function chip(){cp.textContent="🪙 "+bal()+(claimable()?" 🔔":"")+(window.ZG?" · 💎 "+ZG.g:"")}
+ function chip(){cp.textContent="🪙 "+bal()+((claimable()+zqReady())?" 🔔":"")+(window.ZG?" · 💎 "+ZG.g:"")}
  cp.onclick=()=>hub();
 
  /* ---------- لوحات عامة ---------- */
@@ -2801,7 +2802,7 @@ if(prof&&prof.n&&prof.ph&&prof.id){devAdd(prof.id);startGame()}else{oldProf=prof
   if(!started){toast("ادخل المدينة أولاً");return}
   panel("🏙️ مدينتي",b=>{
    const n=claimable();
-   [["📜 مهام اليوم"+(n?" 🔔"+n:""),missions],["🪙 المتجر",store],["🏠 منزلي",()=>house(id)],["🏆 الترتيب",()=>board("l")]].forEach(x=>b.append(btn(x[0],x[1],";display:block;width:100%;font-size:16px;padding:13px")))})}
+   [["📜 مهام اليوم"+(n?" 🔔"+n:""),missions],["🎯 أهداف وإنجازات"+(zqReady()?" 🔔"+zqReady():""),()=>zqPanel("g")],["🪙 المتجر",store],["🏠 منزلي",()=>house(id)],["🏆 الترتيب",()=>board("l")]].forEach(x=>b.append(btn(x[0],x[1],";display:block;width:100%;font-size:16px;padding:13px")))})}
 
  /* ---------- المهام اليومية (4) ---------- */
  const MIS=[
@@ -2821,7 +2822,7 @@ if(prof&&prof.n&&prof.ph&&prof.id){devAdd(prof.id);startGame()}else{oldProf=prof
   if(!todays().includes(MIS.indexOf(m)))return;
   const before=P.p[k]||0;if(before>=m.g)return;
   P.p[k]=Math.min(m.g,before+n);sv_(pk(),P);
-  if(P.p[k]>=m.g){toast("✅ أنجزت مهمة: "+m.t+" — افتح 📜 للاستلام");chip()}}
+  if(P.p[k]>=m.g){toast("✅ أنجزت مهمة: "+m.t+" — افتح 📜 للاستلام");chip();try{zqMs();zqNote("📜",m.t,m.r,"مهمة يومية مكتملة")}catch(e){}}}
  function claimable(){try{dayRoll();return todays().filter(i=>{const m=MIS[i];return (P.p[m.k]||0)>=m.g&&!(E.mc&(1<<i))}).length}catch(e){return 0}}
  function missions(){
   dayRoll();const T=todays();
@@ -2857,6 +2858,110 @@ if(prof&&prof.n&&prof.ph&&prof.id){devAdd(prof.id);startGame()}else{oldProf=prof
   if(ready){const L2=window.zouiLevel?window.zouiLevel():1;
    if(L2>E.lv){addCoins((L2-E.lv)*20,"ارتقاء المستوى");E.lv=L2;saveE()}
    if(d>E.dn){addCoins((d-E.dn)*25,"حلّ مكان مشفّر");E.dn=d;saveE()}}}catch(e){}},2500);
+
+ /* ===== 🎯 أهداف إريك والإنجازات (2D فقط) — تتكامل مع المهام اليومية و«زوي باس» و«دفتر المستكشف» ولا تكرّرها =====
+    الحفظ: المكافآت المستلمة تُحفظ كمفاتيح في E.it (تُزامَن مع Firebase عبر eco/it دون أي تغيير في القواعد): g01.. للأهداف · a01t1.. للإنجازات
+           عدّادات المشي والرسائل والجيران والأيام والمهام محفوظة على الجهاز (key: zq_<id>) */
+ const ZQ_TIER=["🥉 برونزي","🥈 فضي","🥇 ذهبي"],ZQ_MED=["🥉","🥈","🥇"];
+ let Q=null,Qid="",Qd=0;
+ const qLoad=()=>{if(Q&&Qid===id)return Q;Qid=id;const l=ld("zq_"+String(id||"guest"),null)||{};Q={w:+l.w||0,c:+l.c||0,ms:+l.ms||0,m:l.m||{},d:l.d||{},n:l.n||{},f:l.f||0};return Q};
+ const qSave=()=>{Qd=1};
+ setInterval(()=>{if(Qd&&Q){Qd=0;sv_("zq_"+String(Qid||"guest"),Q)}},5000);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&Qd&&Q){Qd=0;sv_("zq_"+String(Qid||"guest"),Q)}});
+ const ZX=()=>window.ZEXP||{found:()=>0,total:()=>0,items:()=>0};
+ const ownedN=()=>Object.keys(E.it).filter(k=>ALL[k]&&ALL[k].p>0).length;
+ const GOALS=[
+  {k:"g01",i:"👣",t:"خطواتك الأولى: امشِ 300 م في شوارع زوي",g:300,r:20,v:()=>qLoad().w,u:" م"},
+  {k:"g02",i:"👋",t:"رحّب بجيرانك: افتح بطاقة لاعبَين",g:2,r:20,v:()=>Object.keys(qLoad().m).length},
+  {k:"g03",i:"🧭",t:"اكتشف أول معلم من معالم زوي",g:1,r:25,v:()=>ZX().found()},
+  {k:"g04",i:"💬",t:"قل مرحباً: أرسل 3 رسائل في الدردشة",g:3,r:15,v:()=>qLoad().c},
+  {k:"g05",i:"🎒",t:"التقط 3 عناصر من الطريق",g:3,r:20,v:()=>ZX().items()},
+  {k:"g06",i:"📜",t:"أنجز أول مهمة يومية",g:1,r:25,v:()=>qLoad().ms},
+  {k:"g07",i:"🐕",t:"رفيق الوفاء: امتلك كلباً حارساً",g:1,r:60,v:()=>(window.ZG&&ZG.gi&&ZG.gi.dog)?1:0},
+  {k:"g08",i:"🏠",t:"ابنِ بيتك: امتلك قطعة أثاث أو لوناً",g:1,r:30,v:ownedN},
+  {k:"g09",i:"🔮",t:"فكّ أول مكان مشفّر",g:1,r:40,v:()=>E.dn|0},
+  {k:"g10",i:"⭐",t:"ارتقِ حتى المستوى 3",g:3,r:40,v:()=>E.lv|0}];
+ const ACH=[
+  {n:"01",i:"🚶",t:"المشّاء",d:"امشِ في شوارع زوي",T:[3000,15000,60000],R:[30,80,200],v:()=>qLoad().w,u:" م"},
+  {n:"02",i:"🧭",t:"المستكشف",d:"اكتشف معالم المدينة",T:[3,8,15],R:[30,80,200],v:()=>ZX().found()},
+  {n:"03",i:"🎒",t:"الجامع",d:"التقط عناصر الطريق",T:[10,40,120],R:[30,80,200],v:()=>ZX().items()},
+  {n:"04",i:"💬",t:"الاجتماعي",d:"أرسل رسائل في الدردشة",T:[10,50,200],R:[25,70,180],v:()=>qLoad().c},
+  {n:"05",i:"👋",t:"صديق الجميع",d:"افتح بطاقات لاعبين مختلفين",T:[5,20,50],R:[30,80,200],v:()=>Object.keys(qLoad().m).length},
+  {n:"06",i:"🪙",t:"صاحب الثروة",d:"اجمع التوكن (إجمالي ما كسبت)",T:[300,2000,10000],R:[30,90,250],v:()=>E.e|0},
+  {n:"07",i:"⭐",t:"المرتقي",d:"ارتقِ في مستويات زوي",T:[3,8,15],R:[40,100,250],v:()=>E.lv|0},
+  {n:"08",i:"🔮",t:"فكّاك الشيفرة",d:"فكّ الأماكن المشفّرة",T:[1,4,10],R:[40,100,250],v:()=>E.dn|0},
+  {n:"09",i:"📜",t:"المثابر",d:"أنجز مهام يومية",T:[5,25,100],R:[30,90,250],v:()=>qLoad().ms},
+  {n:"10",i:"🏠",t:"ساكن زوي",d:"املك أثاثاً وألواناً لبيتك",T:[2,6,12],R:[30,80,200],v:ownedN},
+  {n:"11",i:"📅",t:"المواظب",d:"العب في أيام مختلفة",T:[3,10,30],R:[30,90,250],v:()=>Object.keys(qLoad().d).length}];
+ const akey=(a,i)=>"a"+a.n+"t"+(i+1);
+ function zqReady(){try{if(!ready)return 0;let n=0;GOALS.forEach(g=>{if(!E.it[g.k]&&g.v()>=g.g)n++});ACH.forEach(a=>a.T.forEach((t,i)=>{if(!E.it[akey(a,i)]&&a.v()>=t)n++}));return n}catch(e){return 0}}
+ function zqMs(){qLoad().ms++;qSave()}
+ function qClaim(k,r,why){if(!ready||E.it[k])return;E.it[k]=1;addCoins(r,why);setFx("🎉");try{pushE()}catch(e){}chip()}
+ /* ---------- إريك بنسخة 2D (دائرة + إيموجي) ---------- */
+ function zqErik(sz){const e=mk("div","flex:none;width:"+sz+"px;height:"+sz+"px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,#c98a2b);border:2px solid #ffd23f;display:flex;align-items:center;justify-content:center;font-size:"+Math.round(sz*.58)+"px;box-shadow:0 2px 8px #0009","🧑");e.title="إريك";return e}
+ /* ---------- إشعار الإكمال (طابور، 4 ثوانٍ) ---------- */
+ const zqq=[];let zqb=0;
+ {const st=document.createElement("style");st.textContent="@keyframes zqIn{from{opacity:0;transform:translate(-50%,-26px)}to{opacity:1;transform:translate(-50%,0)}}@keyframes zqOut{to{opacity:0;transform:translate(-50%,-18px)}}@media(prefers-reduced-motion:reduce){#zqn{animation:none!important}}";document.head.append(st)}
+ function zqNote(ic,title,r,sub){zqq.push([ic,title,r,sub]);if(!zqb)zqNext()}
+ function zqNext(){const x=zqq.shift();if(!x){zqb=0;return}zqb=1;const old=document.getElementById("zqn");if(old)old.remove();
+  const el=mk("div","position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:2700;width:min(92vw,350px);background:linear-gradient(135deg,#1d3347,#0b1721);border:2px solid #ffd23f;border-radius:16px;padding:8px 10px;display:flex;align-items:center;gap:10px;direction:rtl;color:#fff;box-shadow:0 8px 22px #000b;font-family:Tahoma,sans-serif;cursor:pointer;animation:zqIn .35s ease-out");el.id="zqn";
+  const tx=mk("div","flex:1;min-width:0;text-align:right");
+  tx.append(mk("div","font-size:11px;color:#ffd23f","إريك: "+(x[3]||"أحسنت!")),mk("div","font-size:14px;font-weight:bold;margin:2px 0;overflow:hidden;text-overflow:ellipsis","✅ "+x[0]+" "+x[1]),mk("div","font-size:12px;opacity:.9","🪙 +"+x[2]+" — اضغط للاستلام"));
+  el.append(zqErik(40),tx);el.onclick=()=>{el.remove();zqPanel("g")};document.body.append(el);
+  setTimeout(()=>{el.style.animation="zqOut .35s ease-in forwards";setTimeout(()=>{el.remove();zqNext()},380)},4000)}
+ /* ---------- كشف الإكمال (بلا إزعاج عند أول تشغيل: ما أُنجز سابقاً يظهر في القائمة بصمت) ---------- */
+ function qScan(){if(!ready||!started)return;qLoad();const first=!Q.f;
+  const hit=(k,fn)=>{if(Q.n[k])return;Q.n[k]=1;qSave();if(!first)fn()};
+  GOALS.forEach(g=>{if(!E.it[g.k]&&g.v()>=g.g)hit(g.k,()=>zqNote(g.i,g.t,g.r,"هدف مكتمل"))});
+  ACH.forEach(a=>a.T.forEach((t,i)=>{const k=akey(a,i);if(!E.it[k]&&a.v()>=t)hit(k,()=>zqNote(a.i,a.t+" — "+ZQ_TIER[i],a.R[i],"إنجاز جديد"))}));
+  if(first){Q.f=1;qSave()}chip()}
+ setInterval(()=>{try{qScan()}catch(e){}},2000);
+ /* ---------- تتبّع: مشي · أيام · جيران · رسائل ---------- */
+ let zlp=null;
+ setInterval(()=>{try{if(!started||!pos){zlp=null;return}qLoad();
+  if(zlp){const d=map.distance(pos,zlp);if(d>0&&d<60){Q.w+=d;qSave()}}zlp=L.latLng(pos.lat,pos.lng);
+  const dk=DAY();if(!Q.d[dk]){Q.d[dk]=1;const ks=Object.keys(Q.d);if(ks.length>120)delete Q.d[ks.sort((a,b)=>a-b)[0]];qSave()}}catch(e){}},1000);
+ try{const _s2=showCard;showCard=function(k){_s2(k);try{if(k&&k!==id){qLoad();if(!Q.m[k]){Q.m[k]=1;qSave()}}}catch(e){}}}catch(e){}
+ try{const _c2=sendChat;sendChat=function(t){_c2(t);try{qLoad().c++;qSave()}catch(e){}}}catch(e){}
+ /* ---------- القائمة ---------- */
+ function erikSay(){const g=GOALS.find(x=>!E.it[x.k]);const n=zqReady();
+  if(n)return "أحسنت يا "+String(nick||"صديقي").slice(0,14)+"! عندك "+n+" مكافأة جاهزة للاستلام 🎁";
+  if(g)return "أهلاً "+String(nick||"صديقي").slice(0,14)+"، أنا إريك. هدفك التالي في مدينة زوي: "+g.t;
+  return "أنجزتَ كل أهداف إريك! واصل جمع الإنجازات 🏅"}
+ const fmtN=(v,u)=>Math.floor(v)+(u||"");
+ function zqBar(p){const b=mk("div","background:#0006;border-radius:8px;height:10px;overflow:hidden;margin:6px 0");b.append(mk("div","height:100%;background:#2ecc40;width:"+Math.round(Math.min(1,p)*100)+"%"));return b}
+ function zqPanel(tab){tab=tab==="a"?"a":"g";qLoad();
+  panel("🎯 أهداف وإنجازات",b=>{
+   const h=mk("div","display:flex;align-items:center;gap:10px;background:#0003;border-radius:14px;padding:8px;margin:4px 0 8px;text-align:right");
+   h.append(zqErik(46),mk("div","flex:1;font-size:13px;line-height:1.6",erikSay()));b.append(h);
+   dayRoll();const T=todays(),dn=T.filter(i=>(P.p[MIS[i].k]||0)>=MIS[i].g).length;
+   const dl=mk("div","display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0003;border-radius:12px;padding:6px 10px;margin:4px 0;font-size:13px");
+   dl.append(mk("span","","📜 مهام اليوم: "+dn+"/"+T.length+" منجزة"),btn("فتحها",()=>missions(),";padding:4px 10px;margin:0"));b.append(dl);
+   const tb=mk("div","display:flex;gap:6px;margin:6px 0");
+   [["g","🎯 الأهداف"],["a","🏅 الإنجازات"]].forEach(x=>tb.append(btn(x[1],()=>zqPanel(x[0]),";flex:1;margin:0"+(tab===x[0]?";background:#ffd23f;color:#111":""))));b.append(tb);
+   if(tab==="g"){let dn2=0;GOALS.forEach(g=>{const v=g.v(),got=!!E.it[g.k],ok=v>=g.g;if(got)dn2++;
+     const row=mk("div","background:#0003;border-radius:12px;padding:8px;margin:6px 0;text-align:right"+(got?";opacity:.75":""));
+     row.append(mk("div","font-size:14px",g.i+" "+g.t),zqBar(v/g.g));
+     const ln=mk("div","display:flex;justify-content:space-between;align-items:center;font-size:13px");
+     ln.append(mk("span","",fmtN(Math.min(v,g.g),g.u)+"/"+g.g+(g.u||"")+" · 🪙 "+g.r));
+     if(got)ln.append(mk("span","color:#7dff6e","✅ استُلمت"));
+     else if(ok)ln.append(btn("🎁 استلم",()=>{qClaim(g.k,g.r,"هدف: "+g.t.split(":")[0]);zqPanel("g")},";padding:5px 10px;margin:0"));
+     else ln.append(mk("span","opacity:.6","جارٍ"));
+     row.append(ln);b.append(row)});
+    b.append(mk("div","font-size:12px;opacity:.75;margin-top:6px","أهداف إريك: "+dn2+"/"+GOALS.length+" — تُحفظ مكافآتها في حسابك"))}
+   else{ACH.forEach(a=>{const v=a.v(),cl=a.T.map((t,i)=>!!E.it[akey(a,i)]),nx=cl.indexOf(false);
+     const row=mk("div","background:#0003;border-radius:12px;padding:8px;margin:6px 0;text-align:right");
+     row.append(mk("div","font-size:14px;display:flex;justify-content:space-between",""),mk("div","font-size:12px;opacity:.75",a.d));
+     row.firstChild.append(mk("span","",a.i+" "+a.t),mk("span","",cl.map((c,i)=>c?ZQ_MED[i]:"▫️").join(" ")));
+     if(nx<0)row.append(mk("div","color:#7dff6e;font-size:13px;margin-top:6px","🏆 اكتملت كل الدرجات"));
+     else{const t=a.T[nx];row.append(zqBar(v/t));
+      const ln=mk("div","display:flex;justify-content:space-between;align-items:center;font-size:13px");
+      ln.append(mk("span","",fmtN(Math.min(v,t),a.u)+"/"+t+(a.u||"")+" · "+ZQ_TIER[nx]+" · 🪙 "+a.R[nx]));
+      if(v>=t)ln.append(btn("🎁 استلم",()=>{qClaim(akey(a,nx),a.R[nx],"إنجاز: "+a.t);zqPanel("a")},";padding:5px 10px;margin:0"));
+      row.append(ln)}
+     b.append(row)})}
+  })}
+ window.ZQ={open:zqPanel,ready:zqReady};
 
  /* ---------- المتجر ---------- */
  function buy(x){
@@ -5378,7 +5483,7 @@ body.q-low .zwic,body.q-low .zwlm{animation:none}
   for(let i=0;i<6;i++){const s=mk("span","left:"+x+"px;top:"+y+"px;--dx:"+((Math.random()-.5)*160)+"px;--dy:"+(-40-Math.random()*90)+"px;animation-delay:"+(i*.12)+"s","🐦");s.className="zwb";document.body.append(s);setTimeout(()=>s.remove(),3300)}}catch(e){}}
  const ACT={
   info:()=>{if(!cur)return;const t=tyOf(cur[0]);note(t[1]+" "+cur[0]+": "+t[2]);ding("tick")},
-  bird:()=>{if(Date.now()<cd.bird)return;cd.bird=Date.now()+3*60*1000;floatBirds();ding("bird");const g=pay(1,"أطعمت الطيور");note("🐦 أطعمت الطيور — ما أجمل الهدوء"+(g?" (+"+g+" 🪙)":""))},
+  bird:()=>{if(Date.now()<cd.bird)return;cd.bs=0;cd.bird=Date.now()+3*60*1000;floatBirds();ding("bird");const g=pay(1,"أطعمت الطيور");note("🐦 أطعمت الطيور — ما أجمل الهدوء"+(g?" (+"+g+" 🪙)":""))},
   lamp:()=>{if(Date.now()<cd.lamp)return;while(lamps.length&&lamps[0].t<Date.now()){map.removeLayer(lamps.shift().m)}if(lamps.length>=3){map.removeLayer(lamps.shift().m)}
    cd.lamp=Date.now()+60*1000;const m=L.marker(pos,{icon:L.divIcon({className:"",html:'<div class="zwlm nt">🏮</div>',iconSize:[34,34],iconAnchor:[17,17]}),interactive:false,zIndexOffset:90}).addTo(map);lamps.push({m,t:Date.now()+LAMP_MS});ding("lamp");note("🏮 أشعلت فانوساً — يدوم 15 دقيقة")},
   rain:()=>{if(Date.now()<cd.rain)return;cd.rain=Date.now()+2*60*1000;addInv("water");const g=pay(1,"ماء المطر");ding("take");note("💧 جمعت ماء المطر"+(g?" (+"+g+" 🪙)":""))}};
@@ -5387,7 +5492,7 @@ body.q-low .zwic,body.q-low .zwlm{animation:none}
  function prompts(){const l=[];const blocked_=G(()=>ZG.hs||ZG.dead);if(blocked_){box.textContent="";lastSig="";return}
   const night=!!window.ZNIGHT,w=wxName(),now=Date.now();
   if(cur)l.push(["info","📜 "+tyOf(cur[0])[1]+" "+String(cur[0]).slice(0,18)]);
-  if(!night&&(w==="clear"||w==="cloudy")&&now>cd.bird)l.push(["bird","🐦 أطعم الطيور"]);
+  if(!night&&(w==="clear"||w==="cloudy")&&now>cd.bird){if(!cd.bs)cd.bs=now+15000;if(now<cd.bs)l.push(["bird","🐦 أطعم الطيور"]);else{cd.bs=0;cd.bird=now+4*60*1000}}
   if(night&&now>cd.lamp)l.push(["lamp","🏮 أشعل فانوساً"]);
   if((w==="rain"||w==="storm")&&now>cd.rain)l.push(["rain","💧 اجمع ماء المطر"]);
   const sh=l.slice(0,2),sig=sh.map(x=>x[0]+x[1]).join("|");if(sig===lastSig)return;lastSig=sig;box.textContent="";
@@ -5413,6 +5518,7 @@ body.q-low .zwic,body.q-low .zwlm{animation:none}
   for(const p of PT){if(coll.indexOf(p.i)>=0)continue;if(map.distance(pos,[p.la,p.ln])<=PICK)take(p)}
   landmarks();prompts();
   while(lamps.length&&lamps[0].t<Date.now())map.removeLayer(lamps.shift().m)}catch(e){}},1000);
+ window.ZEXP={found:()=>G(()=>lmList().filter(q=>isDisc(lmKey(q[0]))).length)|0,total:()=>G(()=>lmList().length)|0,items:()=>G(()=>Object.keys(inv()).reduce((t,k)=>t+(inv()[k]|0),0))|0};
 }catch(e){console.error(e)}})();
 </script>
 
