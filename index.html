@@ -5535,6 +5535,19 @@ try{
  body.zv-cinematic .leaflet-marker-icon.mpi{filter:drop-shadow(0 2px 3px #0009)}
  @media(max-width:520px){#zvCarPad{left:10px;bottom:calc(12px + env(safe-area-inset-bottom));transform:scale(.88);transform-origin:bottom left}#zvCarExit{right:10px;bottom:calc(14px + env(safe-area-inset-bottom));padding:13px 15px;font-weight:800}#zvCarTop{top:calc(8px + env(safe-area-inset-top));font-size:12px}}@media(orientation:landscape) and (max-height:480px){#zvCarPad{transform:scale(.78);transform-origin:bottom left;bottom:5px}#zvCarExit{bottom:8px}#zvCarTop{top:5px}}
  `;
+
+ style.textContent+=`@media(max-width:700px){
+ #zvCarPad{left:8px!important;bottom:calc(9px + env(safe-area-inset-bottom))!important;grid-template-columns:64px 64px 64px!important;grid-template-rows:58px 58px 50px!important;gap:5px!important;transform:none!important}
+ #zvCarPad button[data-dir=left],#zvCarPad button[data-dir=right]{min-width:0!important;min-height:0!important}
+ #zvCarPad button{border-radius:13px!important;font-size:21px!important}
+ #zvCarPad button small{font-size:9px!important}
+ #zvCarExit{right:8px!important;top:calc(54px + env(safe-area-inset-top))!important;bottom:auto!important;padding:9px 11px!important;font-size:12px!important}
+ #zvCarTop{max-width:calc(100vw - 24px);white-space:normal!important;text-align:center;line-height:1.35}
+ }
+ @media(max-width:380px){#zvCarPad{grid-template-columns:56px 56px 56px!important;grid-template-rows:52px 52px 46px!important;gap:4px!important}#zvCarPad button{font-size:18px!important}}
+ body.zv-driving #zvVehicleDock{display:none!important}
+ #zvCarHud{z-index:6000!important}
+ `;
  document.head.append(style);
  const hud=document.createElement('div');hud.id='zvCarHud';hud.innerHTML='<div id="zvCarTop">🚗 مدينة زوي · السرعة 0 كم/س</div><div id="zvCarPad"><button data-dir="up"><span>⏵</span><small>تشغيل / استمرار</small></button><button data-dir="left"><span>⬅️</span><small>يسار</small></button><button id="zvCarBrake"><span>🛑</span><small>فرامل</small></button><button data-dir="right"><span>➡️</span><small>يمين</small></button><button data-dir="down"><span>↶</span><small>رجوع للخلف</small></button></div><button id="zvCarExit">🚶 خروج من السيارة</button>';
  document.getElementById('wrap').append(hud);
@@ -5628,13 +5641,13 @@ try{
  function setCarIcon(){if(!carMarker||!window.L)return;carMarker.setIcon(vehicleIcon());setTimeout(makeCar3D,80)}
  function enterCar(){
   if(!canPlay()){safeToast('ادخل المدينة أولاً');return}
-  if(carMode)return;carMode=true;paused=true;carSpeed=0;carVector={x:0,y:0};cruiseOn=false;reverseOn=false;steerDir=0;roadSegments=[];roadStatus='جارٍ البحث عن الطريق';carLast=performance.now();loadNearbyRoads(true);
+  if(carMode)return;carMode=true;document.body.classList.add('zv-driving');paused=true;carSpeed=0;carVector={x:0,y:0};cruiseOn=false;reverseOn=false;steerDir=0;roadSegments=[];roadStatus='جارٍ البحث عن الطريق';carLast=performance.now();loadNearbyRoads(true);
   try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='.15'}catch(e){}
   carMarker=L.marker(pos,{icon:vehicleIcon(),zIndexOffset:1800,keyboard:false}).addTo(map);setTimeout(makeCar3D,60);
   hud.classList.add('on');$('zvCarTop').textContent='🚙 سيارة زوي · السرعة 0 كم/س';safeToast('🚗 ركبت السيارة! اضغط زر التشغيل مرة واحدة، واستعمل اليمين واليسار للتوجيه.');
   carTick=setInterval(driveStep,50);
  }
- function exitCar(){if(!carMode)return;carMode=false;clearInterval(carTick);carTick=null;carSpeed=0;carVector={x:0,y:0};cruiseOn=false;reverseOn=false;steerDir=0;if(carMarker){try{map.removeLayer(carMarker)}catch(e){}carMarker=null}disposeCar3D();hud.classList.remove('on');try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='1'}catch(e){}paused=false;try{window.pushPos&&pushPos(true);window.refreshMe&&refreshMe()}catch(e){}safeToast('🚶 خرجت من السيارة')}
+ function exitCar(){if(!carMode)return;carMode=false;document.body.classList.remove('zv-driving');clearInterval(carTick);carTick=null;carSpeed=0;carVector={x:0,y:0};cruiseOn=false;reverseOn=false;steerDir=0;if(carMarker){try{map.removeLayer(carMarker)}catch(e){}carMarker=null}disposeCar3D();hud.classList.remove('on');try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='1'}catch(e){}paused=false;try{window.pushPos&&pushPos(true);window.refreshMe&&refreshMe()}catch(e){}safeToast('🚶 خرجت من السيارة')}
  async function loadNearbyRoads(force=false){
   if(roadLoading||(!force&&Date.now()-roadLoadedAt<45000)||!pos)return;roadLoading=true;
   const lat=pos.lat,lng=pos.lng,q='[out:json][timeout:12];way[highway~"^(motorway|trunk|primary|secondary|tertiary|residential|service|unclassified|living_street)$"](around:650,'+lat+','+lng+');out geom;';
@@ -5666,23 +5679,20 @@ try{
    let nextLat=pos.lat+Math.cos(carHeading)*dir*meters/111320;
    let nextLng=pos.lng+Math.sin(carHeading)*dir*meters/(111320*cos);
    try{
-    if(!roadSegments.length){carSpeed=0;cruiseOn=false;roadStatus='ننتظر تحميل الشوارع';return;}
-    const snap=snapToRoad(nextLat,nextLng,carHeading+(dir<0?Math.PI:0));
-    // A strict road corridor: no free movement over sidewalks, buildings or empty map.
-    if(!snap||snap.distance>9.5){
-      carSpeed*=.35;roadStatus='توقف: خارج حدود الشارع';
-      if(Math.abs(carSpeed)<.35){carSpeed=0;cruiseOn=false;}
-    }else{
+    const snap=roadSegments.length?snapToRoad(nextLat,nextLng,carHeading+(dir<0?Math.PI:0)):null;
+    if(snap&&snap.distance<=9.5){
       const blend=Math.min(.72,Math.max(.18,(9.5-snap.distance)/9.5*.72));
       nextLat+=(snap.lat-nextLat)*blend;nextLng+=(snap.lng-nextLng)*blend;
       const roadHeading=snap.angle-(dir<0?Math.PI:0),delta=angleDelta(carHeading,roadHeading);
-      // Align gently on straight road sections; at junctions steering input wins.
       if(Math.abs(delta)<.72)carHeading+=delta*Math.min(.24,dt*1.8);
       roadStatus=snap.distance<2.2?'وسط الشارع':snap.distance<5.5?'داخل مسار الشارع':'قرب حافة الشارع';
-      const next=L.latLng(nextLat,nextLng);
-      if(typeof allowedAt==='function'&&!allowedAt(next.lat,next.lng)){carSpeed=0;cruiseOn=false;roadStatus='حدود المنطقة';safeToast('🔒 لا يمكنك القيادة خارج المنطقة المفتوحة');}
-      else{pos=next;carMarker.setLatLng(pos);if(meMk)meMk.setLatLng(pos);if(map.distance(map.getCenter(),pos)>9)map.panTo(pos,{animate:false});if(window.pushPos)pushPos(false);setCarDirectionVisual();}
+    }else{
+      // Keep the vehicle controllable even when the road service is offline or has no nearby geometry.
+      roadStatus=roadSegments.length?'خارج بيانات الطريق · قيادة حرة مؤقتاً':'قيادة حرة · جاري تحميل الطرق';
     }
+    const next=L.latLng(nextLat,nextLng);
+    if(typeof allowedAt==='function'&&!allowedAt(next.lat,next.lng)){carSpeed=0;cruiseOn=false;roadStatus='حدود المنطقة';safeToast('🔒 لا يمكنك القيادة خارج المنطقة المفتوحة');}
+    else{pos=next;carMarker.setLatLng(pos);if(meMk)meMk.setLatLng(pos);if(map.distance(map.getCenter(),pos)>9)map.panTo(pos,{animate:false});if(window.pushPos)pushPos(false);setCarDirectionVisual();}
    }catch(e){carSpeed=0;cruiseOn=false;console.warn('car movement',e)}
   }
   hud.classList.toggle('zv-turn-left',steerDir<0);hud.classList.toggle('zv-turn-right',steerDir>0);
