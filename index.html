@@ -5644,7 +5644,7 @@ try{
   if(carMode)return;carMode=true;document.body.classList.add('zv-driving');paused=true;carSpeed=0;carVector={x:0,y:0};cruiseOn=false;reverseOn=false;steerDir=0;roadSegments=[];roadStatus='جارٍ البحث عن الطريق';carLast=performance.now();loadNearbyRoads(true);
   try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='.15'}catch(e){}
   carMarker=L.marker(pos,{icon:vehicleIcon(),zIndexOffset:1800,keyboard:false}).addTo(map);setTimeout(makeCar3D,60);
-  hud.classList.add('on');$('zvCarTop').textContent='🚙 سيارة زوي · السرعة 0 كم/س';safeToast('🚗 ركبت السيارة! اضغط زر التشغيل مرة واحدة، واستعمل اليمين واليسار للتوجيه.');
+  hud.classList.add('on');$('zvCarTop').textContent='🚙 السيارة الأولى القديمة · السرعة 0 كم/س';safeToast('🚗 ركبت السيارة! اضغط زر التشغيل مرة واحدة، واستعمل اليمين واليسار للتوجيه.');
   carTick=setInterval(driveStep,50);
  }
  function exitCar(){if(!carMode)return;carMode=false;document.body.classList.remove('zv-driving');clearInterval(carTick);carTick=null;carSpeed=0;carVector={x:0,y:0};cruiseOn=false;reverseOn=false;steerDir=0;if(carMarker){try{map.removeLayer(carMarker)}catch(e){}carMarker=null}disposeCar3D();hud.classList.remove('on');try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='1'}catch(e){}paused=false;try{window.pushPos&&pushPos(true);window.refreshMe&&refreshMe()}catch(e){}safeToast('🚶 خرجت من السيارة')}
@@ -5653,12 +5653,12 @@ try{
   const lat=pos.lat,lng=pos.lng,q='[out:json][timeout:12];way[highway~"^(motorway|trunk|primary|secondary|tertiary|residential|service|unclassified|living_street)$"](around:650,'+lat+','+lng+');out geom;';
   const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
   try{let data=null;for(const u of urls){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(14000)});if(r.ok){data=await r.json();break}}catch(e){}}
-   if(data&&Array.isArray(data.elements)){const seg=[];for(const w of data.elements){const g=w.geometry||[];for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];if(a&&b&&isFinite(a.lat)&&isFinite(b.lat))seg.push({a:{lat:a.lat,lng:a.lon},b:{lat:b.lat,lng:b.lon}})}}if(seg.length){roadSegments=seg;roadLoadedAt=Date.now();roadStatus='تم تحميل '+seg.length+' مقطع طريق';try{const startSnap=snapToRoad(pos.lat,pos.lng,carHeading);if(startSnap&&startSnap.distance<18){pos=L.latLng(startSnap.lat,startSnap.lng);carHeading=startSnap.angle;if(carMarker)carMarker.setLatLng(pos);if(meMk)meMk.setLatLng(pos);setCarDirectionVisual();}}catch(_){}}else roadStatus='لم يتم العثور على شارع قريب';}else roadStatus='تعذر تحميل شبكة الطرق';
+   if(data&&Array.isArray(data.elements)){const seg=[];for(const w of data.elements){const g=w.geometry||[];for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];if(a&&b&&isFinite(a.lat)&&isFinite(b.lat))seg.push({a:{lat:a.lat,lng:a.lon},b:{lat:b.lat,lng:b.lon}})}}if(seg.length){roadSegments=seg;roadLoadedAt=Date.now();roadStatus='تم تحميل '+seg.length+' مقطع طريق';const startRoad=snapToRoad(pos.lat,pos.lng,carHeading);if(startRoad&&startRoad.distance<=22){pos=L.latLng(startRoad.lat,startRoad.lng);carHeading=startRoad.angle;if(carMarker)carMarker.setLatLng(pos);if(meMk)meMk.setLatLng(pos);setCarDirectionVisual();}}else roadStatus='لم يتم العثور على شارع قريب';}else roadStatus='تعذر تحميل شبكة الطرق';
   }catch(e){roadStatus='تعذر الاتصال بخريطة الطرق'}finally{roadLoading=false;}
  }
  function snapToRoad(lat,lng,heading){
   if(!roadSegments.length)return null;const cos=Math.cos(lat*Math.PI/180),toXY=(p)=>({x:(p.lng-lng)*111320*cos,y:(p.lat-lat)*111320});let best=null,bestScore=1e9;
-  for(const seg of roadSegments){const A=toXY(seg.a),B=toXY(seg.b),vx=B.x-A.x,vy=B.y-A.y,L=vx*vx+vy*vy;if(L<1)continue;const t=Math.max(0,Math.min(1,(-(A.x*vx+A.y*vy))/L)),x=A.x+t*vx,y=A.y+t*vy,d=Math.hypot(x,y);if(d>22)continue;let ang=Math.atan2(vx,vy),diff=Math.abs(Math.atan2(Math.sin(ang-heading),Math.cos(ang-heading)));if(diff>Math.PI/2){ang+=Math.PI;diff=Math.PI-diff}const score=d+diff*11;if(score<bestScore){bestScore=score;best={lat:lat+y/111320,lng:lng+x/(111320*cos),angle:ang,distance:d}}}
+  for(const seg of roadSegments){const A=toXY(seg.a),B=toXY(seg.b),vx=B.x-A.x,vy=B.y-A.y,L=vx*vx+vy*vy;if(L<1)continue;const t=Math.max(0,Math.min(1,(-(A.x*vx+A.y*vy))/L)),x=A.x+t*vx,y=A.y+t*vy,d=Math.hypot(x,y);if(d>12)continue;let ang=Math.atan2(vx,vy),diff=Math.abs(Math.atan2(Math.sin(ang-heading),Math.cos(ang-heading)));if(diff>Math.PI/2){ang+=Math.PI;diff=Math.PI-diff}const score=d+diff*11;if(score<bestScore){bestScore=score;best={lat:lat+y/111320,lng:lng+x/(111320*cos),angle:ang,distance:d}}}
   return best;
  }
  function setCarDirectionVisual(){try{if(!carMarker)return;const el=carMarker.getElement();if(!el)return;const img=el.querySelector('.zv-car-fallback img');if(img)img.style.transform='rotate('+(-carHeading*180/Math.PI)+'deg)';renderCar3D()}catch(e){}}
@@ -5679,20 +5679,17 @@ try{
    let nextLat=pos.lat+Math.cos(carHeading)*dir*meters/111320;
    let nextLng=pos.lng+Math.sin(carHeading)*dir*meters/(111320*cos);
    try{
-    const snap=roadSegments.length?snapToRoad(nextLat,nextLng,carHeading+(dir<0?Math.PI:0)):null;
-    if(snap&&snap.distance<=9.5){
-      const blend=Math.min(.72,Math.max(.18,(9.5-snap.distance)/9.5*.72));
-      nextLat+=(snap.lat-nextLat)*blend;nextLng+=(snap.lng-nextLng)*blend;
-      const roadHeading=snap.angle-(dir<0?Math.PI:0),delta=angleDelta(carHeading,roadHeading);
-      if(Math.abs(delta)<.72)carHeading+=delta*Math.min(.24,dt*1.8);
-      roadStatus=snap.distance<2.2?'وسط الشارع':snap.distance<5.5?'داخل مسار الشارع':'قرب حافة الشارع';
-    }else{
-      // Keep the vehicle controllable even when the road service is offline or has no nearby geometry.
-      roadStatus=roadSegments.length?'خارج بيانات الطريق · قيادة حرة مؤقتاً':'قيادة حرة · جاري تحميل الطرق';
+    // Road-only driving: project every movement onto the nearest connected street segment.
+    if(!roadSegments.length){carSpeed=0;cruiseOn=false;roadStatus='ننتظر تحميل شبكة الطرق';loadNearbyRoads();}
+    else{
+     const snapped=snapToRoad(nextLat,nextLng,carHeading);
+     if(!snapped||snapped.distance>8){carSpeed=0;cruiseOn=false;roadStatus='نهاية الطريق · غيّر الاتجاه';}
+     else{
+      const next=L.latLng(snapped.lat,snapped.lng);
+      if(typeof allowedAt==='function'&&!allowedAt(next.lat,next.lng)){carSpeed=0;cruiseOn=false;roadStatus='حدود المنطقة';safeToast('🔒 لا يمكنك القيادة خارج المنطقة المفتوحة');}
+      else{pos=next;carHeading+=angleDelta(carHeading,snapped.angle)*Math.min(1,dt*5);carMarker.setLatLng(pos);if(meMk)meMk.setLatLng(pos);if(map.distance(map.getCenter(),pos)>9)map.panTo(pos,{animate:false});if(window.pushPos)pushPos(false);setCarDirectionVisual();roadStatus='على الطريق';}
+     }
     }
-    const next=L.latLng(nextLat,nextLng);
-    if(typeof allowedAt==='function'&&!allowedAt(next.lat,next.lng)){carSpeed=0;cruiseOn=false;roadStatus='حدود المنطقة';safeToast('🔒 لا يمكنك القيادة خارج المنطقة المفتوحة');}
-    else{pos=next;carMarker.setLatLng(pos);if(meMk)meMk.setLatLng(pos);if(map.distance(map.getCenter(),pos)>9)map.panTo(pos,{animate:false});if(window.pushPos)pushPos(false);setCarDirectionVisual();}
    }catch(e){carSpeed=0;cruiseOn=false;console.warn('car movement',e)}
   }
   hud.classList.toggle('zv-turn-left',steerDir<0);hud.classList.toggle('zv-turn-right',steerDir>0);
@@ -5733,20 +5730,20 @@ try{
  const watchTimer=setInterval(()=>{if(canPlay())watchInvites();},2000);
  addEventListener('beforeunload',()=>{clearInterval(watchTimer);if(carMode)exitCar()});
  // --- Shared vehicle presence + small garage (uses the existing coin wallet) ---
- const CAR_TYPES=[{icon:'🚙',name:'سيارة المدينة',price:0,kind:'car',color:0x3d91c9},{icon:'🏎️',name:'سيارة رياضية',price:1800,kind:'sport',color:0xe53935},{icon:'🚓',name:'سيارة شرطة',price:900,kind:'police',color:0xf1f3f5},{icon:'🚑',name:'سيارة إسعاف',price:1200,kind:'ambulance',color:0xffffff},{icon:'🚕',name:'سيارة أجرة',price:350,kind:'taxi',color:0xffc928},{icon:'🚙',name:'دفع رباعي',price:1500,kind:'suv',color:0x477b48},{icon:'🏍️',name:'دراجة نارية',price:1100,kind:'bike',color:0x20252b}];
- let carType=0;try{carType=Math.max(0,Math.min(CAR_TYPES.length-1,Number(localStorage.getItem('zvCarType')||0)))}catch(e){}
+ const CAR_TYPES=[{icon:'🚙',name:'سيارة المدينة القديمة',price:0,kind:'car',color:0x3d91c9}];
+ let carType=0;try{localStorage.setItem('zvCarType','0')}catch(e){}
  const remoteCars={};let remoteCarsRef=null,remoteCarsHandler=null,lastCarPublish=0;
  function carDb(){return db&&id?db.ref('zouiCars'):null}
  function publishCar(force){try{if(!carMode||!db||!id||!pos)return;const now=Date.now();if(!force&&now-lastCarPublish<900)return;lastCarPublish=now;db.ref('zouiCars/'+id).set({lat:pos.lat,lng:pos.lng,heading:carHeading,icon:CAR_TYPES[carType].icon,type:carType,name:String(nick||'لاعب').slice(0,20),t:now}).catch(()=>{})}catch(e){}}
  function removePublishedCar(){try{if(db&&id)db.ref('zouiCars/'+id).remove().catch(()=>{})}catch(e){}}
  function showRemoteCar(k,v){try{if(!v||k===id||!isFinite(v.lat)||!isFinite(v.lng)||Date.now()-(v.t||0)>45000){if(remoteCars[k]){map.removeLayer(remoteCars[k]);delete remoteCars[k]}return}const ll=L.latLng(v.lat,v.lng),idx=Number.isInteger(v.type)&&v.type>=0&&v.type<CAR_TYPES.length?v.type:0,html=v.type!==undefined?'<div class="zv-car-fallback"><img draggable="false" alt="" src="'+vehicleSprite(idx)+'"></div>':'<div class="zv-car-emoji">'+String(v.icon||'🚙')+'</div>';if(remoteCars[k]){remoteCars[k].setLatLng(ll);remoteCars[k].setIcon(L.divIcon({className:'zv-car-icon',html,iconSize:[104,76],iconAnchor:[52,38]}))}else remoteCars[k]=L.marker(ll,{icon:L.divIcon({className:'zv-car-icon',html,iconSize:[104,76],iconAnchor:[52,38]}),zIndexOffset:1700,keyboard:false}).addTo(map);const remoteImg=remoteCars[k].getElement()?.querySelector('.zv-car-fallback img');if(remoteImg&&isFinite(v.heading))remoteImg.style.transform='rotate('+(-v.heading*180/Math.PI)+'deg)';remoteCars[k].bindTooltip(String(v.name||'لاعب')+' · سيارة',{direction:'top',offset:[0,-20]})}catch(e){}}
  function watchRemoteCars(){try{if(remoteCarsRef||!canPlay())return;remoteCarsRef=carDb();if(!remoteCarsRef)return;remoteCarsHandler=s=>showRemoteCar(s.key,s.val());remoteCarsRef.on('child_added',remoteCarsHandler);remoteCarsRef.on('child_changed',remoteCarsHandler);remoteCarsRef.on('child_removed',s=>{const k=s.key;if(remoteCars[k]){map.removeLayer(remoteCars[k]);delete remoteCars[k]}})}catch(e){}}
- function garage(){const lines=CAR_TYPES.map((c,i)=>(i+1)+') '+c.icon+' '+c.name+' · '+(c.price?'🪙 '+c.price:'مجانية')).join('\n');const pick=Number(prompt('🚘 مرآب مدينة زوي\n'+lines+'\n\nاكتب رقم السيارة لاختيارها أو شرائها:'));if(!Number.isInteger(pick)||pick<1||pick>CAR_TYPES.length)return;const i=pick-1,c=CAR_TYPES[i],owned=(()=>{try{return JSON.parse(localStorage.getItem('zvOwnedCars')||'[0]')}catch(e){return[0]}})();if(!owned.includes(i)){if(typeof bal!=='function'||bal()<c.price){safeToast('🪙 لا تملك عملات كافية لشراء هذه السيارة');return}if(!confirm('شراء '+c.name+' مقابل '+c.price+' عملة؟'))return;try{E.s-=c.price;saveE();if(typeof pushE==='function')pushE();owned.push(i);localStorage.setItem('zvOwnedCars',JSON.stringify(owned))}catch(e){safeToast('تعذّر إتمام الشراء');return}}carType=i;try{localStorage.setItem('zvCarType',String(i))}catch(e){}if(carMode){setCarIcon();publishCar()}safeToast('✅ سيارتك المختارة: '+c.name)}
- const garageBtn=document.createElement('button');garageBtn.type='button';garageBtn.id='zvGarageBtn';garageBtn.textContent='🚘 مرآب السيارات';garageBtn.onclick=garage;$('bar').append(garageBtn);
+ function garage(){carType=0;try{localStorage.setItem('zvCarType','0')}catch(e){}if(carMode)setCarIcon();safeToast('🚙 السيارة الأولى القديمة هي المتاحة الآن')}
  const originalSetCarIcon=setCarIcon;setCarIcon=function(){if(!carMarker||!window.L)return;originalSetCarIcon();setTimeout(makeCar3D,30)};
  const originalEnterCar=enterCar;enterCar=function(){originalEnterCar();if(carMode){setCarIcon();watchRemoteCars();publishCar(true)}};
  const originalExitCar=exitCar;exitCar=function(){if(carMode)removePublishedCar();originalExitCar()};
  const originalDriveStep=driveStep;driveStep=function(){originalDriveStep();if(carMode)publishCar()};
+ const garageOldBtn=$('zvGarageBtn');if(garageOldBtn)garageOldBtn.remove();
  const carWatchTimer=setInterval(()=>{if(canPlay())watchRemoteCars()},3000);
  addEventListener('beforeunload',()=>{clearInterval(carWatchTimer);removePublishedCar();try{if(remoteCarsRef&&remoteCarsHandler)remoteCarsRef.off('child_added',remoteCarsHandler)}catch(e){}});
  // Expose small hooks for future vehicle and duel extensions.
