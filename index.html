@@ -5576,8 +5576,25 @@ try{
  const oldShow=typeof showCard==='function'?showCard:null; if(oldShow){window.showCard=function(k){oldShow(k);try{const panel=document.querySelector('#pcard .pcb');if(!panel||panel.querySelector('#zvChallengeOne'))return;const b=document.createElement('button');b.id='zvChallengeOne';b.textContent='⚔️ تحدّاه في قتال';b.style.cssText='display:block;width:100%;margin-top:8px';b.onclick=()=>challenge(k);panel.append(b)}catch(e){}}}
  const watchTimer=setInterval(()=>{if(canPlay())watchInvites();},2000);
  addEventListener('beforeunload',()=>{clearInterval(watchTimer);if(carMode)exitCar()});
+ // --- Shared vehicle presence + small garage (uses the existing coin wallet) ---
+ const CAR_TYPES=[{icon:'🚙',name:'سيارة المدينة',price:0},{icon:'🚕',name:'سيارة أجرة',price:350},{icon:'🚓',name:'سيارة شرطة',price:900},{icon:'🚑',name:'سيارة إسعاف',price:1200},{icon:'🏎️',name:'سيارة رياضية',price:1800}];
+ let carType=0;try{carType=Math.max(0,Math.min(CAR_TYPES.length-1,Number(localStorage.getItem('zvCarType')||0)))}catch(e){}
+ const remoteCars={};let remoteCarsRef=null,remoteCarsHandler=null,lastCarPublish=0;
+ function carDb(){return db&&id?db.ref('zouiCars'):null}
+ function publishCar(force){try{if(!carMode||!db||!id||!pos)return;const now=Date.now();if(!force&&now-lastCarPublish<900)return;lastCarPublish=now;db.ref('zouiCars/'+id).set({lat:pos.lat,lng:pos.lng,icon:CAR_TYPES[carType].icon,name:String(nick||'لاعب').slice(0,20),t:now}).catch(()=>{})}catch(e){}}
+ function removePublishedCar(){try{if(db&&id)db.ref('zouiCars/'+id).remove().catch(()=>{})}catch(e){}}
+ function showRemoteCar(k,v){try{if(!v||k===id||!isFinite(v.lat)||!isFinite(v.lng)||Date.now()-(v.t||0)>45000){if(remoteCars[k]){map.removeLayer(remoteCars[k]);delete remoteCars[k]}return}const ll=L.latLng(v.lat,v.lng),html='<div class="zv-car-emoji">'+String(v.icon||'🚙')+'</div>';if(remoteCars[k])remoteCars[k].setLatLng(ll);else remoteCars[k]=L.marker(ll,{icon:L.divIcon({className:'zv-car-icon',html,iconSize:[48,48],iconAnchor:[24,24]}),zIndexOffset:1700,keyboard:false}).addTo(map);remoteCars[k].bindTooltip(String(v.name||'لاعب')+' · سيارة',{direction:'top',offset:[0,-20]})}catch(e){}}
+ function watchRemoteCars(){try{if(remoteCarsRef||!canPlay())return;remoteCarsRef=carDb();if(!remoteCarsRef)return;remoteCarsHandler=s=>showRemoteCar(s.key,s.val());remoteCarsRef.on('child_added',remoteCarsHandler);remoteCarsRef.on('child_changed',remoteCarsHandler);remoteCarsRef.on('child_removed',s=>{const k=s.key;if(remoteCars[k]){map.removeLayer(remoteCars[k]);delete remoteCars[k]}})}catch(e){}}
+ function garage(){const lines=CAR_TYPES.map((c,i)=>(i+1)+') '+c.icon+' '+c.name+' · '+(c.price?'🪙 '+c.price:'مجانية')).join('\n');const pick=Number(prompt('🚘 مرآب مدينة زوي\n'+lines+'\n\nاكتب رقم السيارة لاختيارها أو شرائها:'));if(!Number.isInteger(pick)||pick<1||pick>CAR_TYPES.length)return;const i=pick-1,c=CAR_TYPES[i],owned=(()=>{try{return JSON.parse(localStorage.getItem('zvOwnedCars')||'[0]')}catch(e){return[0]}})();if(!owned.includes(i)){if(typeof bal!=='function'||bal()<c.price){safeToast('🪙 لا تملك عملات كافية لشراء هذه السيارة');return}if(!confirm('شراء '+c.name+' مقابل '+c.price+' عملة؟'))return;try{E.s-=c.price;saveE();if(typeof pushE==='function')pushE();owned.push(i);localStorage.setItem('zvOwnedCars',JSON.stringify(owned))}catch(e){safeToast('تعذّر إتمام الشراء');return}}carType=i;try{localStorage.setItem('zvCarType',String(i))}catch(e){}if(carMode){setCarIcon();publishCar()}safeToast('✅ سيارتك المختارة: '+c.name)}
+ const garageBtn=document.createElement('button');garageBtn.type='button';garageBtn.id='zvGarageBtn';garageBtn.textContent='🚘 مرآب السيارات';garageBtn.onclick=garage;$('bar').append(garageBtn);
+ const originalSetCarIcon=setCarIcon;setCarIcon=function(){if(!carMarker||!window.L)return;carMarker.setIcon(L.divIcon({className:'zv-car-icon',html:'<div class="zv-car-emoji" style="--carflip:'+(carHeading<0?-1:1)+'">'+CAR_TYPES[carType].icon+'</div>',iconSize:[48,48],iconAnchor:[24,24]}))};
+ const originalEnterCar=enterCar;enterCar=function(){originalEnterCar();if(carMode){setCarIcon();watchRemoteCars();publishCar(true)}};
+ const originalExitCar=exitCar;exitCar=function(){if(carMode)removePublishedCar();originalExitCar()};
+ const originalDriveStep=driveStep;driveStep=function(){originalDriveStep();if(carMode)publishCar()};
+ const carWatchTimer=setInterval(()=>{if(canPlay())watchRemoteCars()},3000);
+ addEventListener('beforeunload',()=>{clearInterval(carWatchTimer);removePublishedCar();try{if(remoteCarsRef&&remoteCarsHandler)remoteCarsRef.off('child_added',remoteCarsHandler)}catch(e){}});
  // Expose small hooks for future vehicle and duel extensions.
- window.ZouiUpgrade={enterCar,exitCar,challenge};
+ window.ZouiUpgrade={enterCar,exitCar,challenge,garage};
 }catch(e){console.error('ZOUI upgrade:',e)}
 })();
 
