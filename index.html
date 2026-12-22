@@ -319,7 +319,7 @@ if(!load("zouiHybridChosen",false)){opt.tiles="hybrid";save("zopt",opt);save("zo
 const mine=load("zplaces",[]),places=PLACES.slice();
 mine.forEach(p=>{if(!places.some(q=>q[0]===p[0]))places.push(p)});
 const blocked=new Set(load("zblock",[]));
-const STAD=L.latLng(35.29538,7.35280),MOUNT=L.latLng(CENTER[0]+.0325,CENTER[1]);
+const STAD=L.latLng(35.293658,7.351448),MOUNT=L.latLng(CENTER[0]+.0325,CENTER[1]);
 
 /* حفظ مؤقت لصور الخريطة (ملف sw.js بجانب index.html) */
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
@@ -383,7 +383,7 @@ $("miniCenter").onclick=()=>{if(pos)miniMap.setView(pos,17,{animate:true,duratio
 setTimeout(()=>{miniMap.invalidateSize();buildMiniShops()},500);
 const icon=e=>L.divIcon({className:"i",html:e,iconSize:[30,30]});
 const marks=L.layerGroup().addTo(map);
-function showMarks(){marks.clearLayers();places.forEach(p=>L.marker([p[1],p[2]],{icon:icon(/ملعب/.test(p[0])?"⚽":/جبل/.test(p[0])?"⛰️":"📍"),interactive:false}).bindTooltip(esc(p[0]),{permanent:!!opt.names}).addTo(marks));if(!places.some(q=>/ملعب/.test(q[0])))L.marker(STAD,{icon:icon("⚽"),interactive:false}).bindTooltip("الملعب البلدي",{permanent:true}).addTo(marks);if(!places.some(q=>/جبل/.test(q[0])))L.marker(MOUNT,{icon:icon("⛰️"),interactive:false}).bindTooltip("الجبل",{permanent:true}).addTo(marks)}
+function showMarks(){marks.clearLayers();places.filter(p=>!/ملعب/.test(p[0])).forEach(p=>L.marker([p[1],p[2]],{icon:icon(/ملعب/.test(p[0])?"⚽":/جبل/.test(p[0])?"⛰️":"📍"),interactive:false}).bindTooltip(esc(p[0]),{permanent:!!opt.names}).addTo(marks));L.marker(STAD,{icon:icon("⚽"),interactive:false}).bindTooltip("الملعب البلدي",{permanent:true}).addTo(marks);if(!places.some(q=>/جبل/.test(q[0])))L.marker(MOUNT,{icon:icon("⛰️"),interactive:false}).bindTooltip("الجبل",{permanent:true}).addTo(marks)}
 const ids=["tiles","sound","names","dark"];
 function apply(){ids.forEach(k=>{const el=$(k);opt[k]=el.type=="checkbox"?el.checked:el.value});save("zopt",opt);
 Object.values(layers).forEach(l=>l.remove());layers[opt.tiles].addTo(map);$("night").style.display=opt.dark?"block":"none";showMarks()}
@@ -843,7 +843,7 @@ function roadSnap(la,ln,maxDist=18){
  return best;
 }
 function botPos(k,p){const s=hsh(k),t=sv()/1000,t0=(p.t||sv())/1000,A=walk(s,t,.0007,.0009),B=walk(s,t0,.0007,.0009);const q=clampLL(p.x+A[0]-B[0],p.y+A[1]-B[1]);return[q.lat,q.lng]}
-const stadium=()=>{const p=places.find(q=>/ملعب/.test(q[0]));return p?L.latLng(p[1],p[2]):STAD};
+const stadium=()=>STAD;
 function teleport(ll){if(!allowedAt(ll.lat,ll.lng)){const d=map.distance([ll.lat,ll.lng],C),k=R/(d||1);ll=L.latLng(C.lat+(ll.lat-C.lat)*k,C.lng+(ll.lng-C.lng)*k);toast("🔒 ستُفتح المنطقة الخارجية عند المستوى 50")};pos=L.latLng(ll.lat,ll.lng);smoothVX=0;smoothVY=0;if(meMk)meMk.setLatLng(pos);map.setView(pos,map.getZoom(),{animate:false});clrT();pushPos(true)}
 function movePos(e,n){teleport(clampLL(pos.lat+n/111320,pos.lng+e/(111320*cosL)))}
 function awayFrom(q,m){const e=(pos.lng-q[1])*111320*cosL,n=(pos.lat-q[0])*111320,l=Math.hypot(e,n)||1;return[e/l*m,n/l*m]}
@@ -6316,7 +6316,7 @@ function ZCarDriver(cfg){
  /* ============ إعداد الملعب الأصلي (يستعمل إحداثيات stadium() نفسها — لا ملعب بديل) ============
     بعد المعايرة (افتح اللعبة بـ ?fbcal=1) ضع القيم النهائية هنا ليراها كل اللاعبين:
     dLat/dLng = إزاحة المركز بالدرجات · ang = زاوية الدوران (درجات، 0 = الطول شرق-غرب) · len/wid = الطول والعرض بالأمتار */
- const FIXED={dLat:0,dLng:0,ang:0,len:105,wid:68};
+ const FIXED={dLat:0,dLng:0,ang:-37.5,len:77,wid:50};
  const CALMODE=/[?&]fbcal=1/.test(location.search);
  const CAL=Object.assign({},FIXED,CALMODE?ld("zfb_cal",{}):{});
  const MLAT=111320,cen=()=>stadium(),kx=()=>MLAT*Math.cos(cen().lat*Math.PI/180);
