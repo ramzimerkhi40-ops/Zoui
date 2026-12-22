@@ -2750,7 +2750,7 @@ if(prof&&prof.n&&prof.ph&&prof.id){devAdd(prof.id);startGame()}else{oldProf=prof
  function loadE(){const l=ld(ek(),null);E=mergeE(E0(),l);E.w=(l&&l.w&&(l.w==="w0"||E.it[l.w]))?l.w:"w0";E.f={};if(l&&l.f)for(const s in l.f)if(/^s[0-7]$/.test(s)&&E.it[l.f[s]])E.f[s]=l.f[s]}
  function saveE(){sv_(ek(),E);eDirty=true;chip()}
  function addCoins(n,why){n=Math.floor(n);if(n<=0)return;E.e+=n;saveE();toast("🪙 +"+n+(why?" · "+why:""))}
- window.ZB={coins:(n,w)=>addCoins(n,w),mc:()=>E.mc|0,md:()=>E.md|0,lv:()=>E.lv|0,dn:()=>E.dn|0,ok:()=>ready};
+ window.ZB={coins:(n,w)=>addCoins(n,w),mc:()=>E.mc|0,md:()=>E.md|0,lv:()=>E.lv|0,dn:()=>E.dn|0,ok:()=>ready,bal:()=>bal(),has:k=>!!E.it[k],give:k=>{if(!ready)return false;E.it[k]=1;saveE();pushE();return true},spend:n=>{n=Math.floor(n);if(!ready||!(n>0)||bal()<n)return false;E.s+=n;saveE();pushE();return true}};
  function pushE(){
   if(!ready||!db||!id||!started)return;
   const snapshot=JSON.parse(JSON.stringify(E));eDirty=false;ePush=Date.now();
@@ -5708,61 +5708,66 @@ function ZCarDriver(cfg){
  const car3dTilt={x:0,z:0};let car3dBrake=false,car3dLastKey='';
  const CAR_COLOR=0x3d91c9;
  function buildCarModel(T){
-  car3dScene=new T.Scene();car3dScene.add(new T.HemisphereLight(0xffffff,0x4a5568,2.0));
-  const key=new T.DirectionalLight(0xffffff,2.6);key.position.set(4,8,5);car3dScene.add(key);
-  const fill=new T.DirectionalLight(0x9fd0ff,1.1);fill.position.set(-5,3,-4);car3dScene.add(fill);
-  const rim=new T.DirectionalLight(0xffe9c4,.8);rim.position.set(0,4,-7);car3dScene.add(rim);
-  car3dCamera=new T.PerspectiveCamera(31,336/232,.1,60);car3dCamera.position.set(0,5.3,6.7);car3dCamera.lookAt(0,.62,0);
-  car3dGroup=new T.Group();car3dGroup.rotation.order='YXZ';car3dScene.add(car3dGroup);
-  const mat=(color,metal=.2,rough=.45,extra)=>new T.MeshStandardMaterial(Object.assign({color,metalness:metal,roughness:rough},extra||{}));
-  const body=mat(CAR_COLOR,.55,.28),dark=mat(0x12181f,.25,.55),glass=mat(0x14354f,.75,.1),rubber=mat(0x0b0c0f,.02,.95),
-   rimM=mat(0xd2dae1,.9,.2),chrome=mat(0x9aa7b2,.85,.22),plate=mat(0xf2f2ee,.05,.5),
-   head=mat(0xfff7dc,.1,.2,{emissive:0xfff0b8,emissiveIntensity:1.5}),amber=mat(0xff9d1c,.1,.3,{emissive:0xff7a00,emissiveIntensity:.6}),
-   tail=mat(0xb3101f,.1,.3,{emissive:0x5a0008,emissiveIntensity:.7});
-  car3dMats={tail};
+  car3dScene=new T.Scene();
+  /* بيئة انعكاس ناعمة (سماء/أرض) تعطي الطلاء لمعاناً حقيقياً */
+  try{if(car3dRenderer){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,128);
+   g.addColorStop(0,'#9fcdf5');g.addColorStop(.42,'#f2f7ff');g.addColorStop(.5,'#9a9487');g.addColorStop(1,'#4b4234');x.fillStyle=g;x.fillRect(0,0,256,128);
+   x.fillStyle='rgba(255,255,255,.95)';x.beginPath();x.arc(70,30,13,0,7);x.fill();
+   const tex=new T.CanvasTexture(c);tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;
+   const pm=new T.PMREMGenerator(car3dRenderer);car3dScene.environment=pm.fromEquirectangular(tex).texture;pm.dispose();tex.dispose()}}catch(e){}
+  car3dScene.add(new T.HemisphereLight(0xffffff,0x8a8f98,1.25));
+  const key=new T.DirectionalLight(0xfff4e0,2.1);key.position.set(4,8,5);car3dScene.add(key);
+  const fill=new T.DirectionalLight(0xa9d3ff,.7);fill.position.set(-5,3,-4);car3dScene.add(fill);
+  car3dCamera=new T.PerspectiveCamera(31,336/232,.1,60);car3dCamera.position.set(0,5.7,7.1);car3dCamera.lookAt(0,.6,0);
+  car3dGroup=new T.Group();car3dGroup.rotation.order='YXZ';car3dGroup.scale.setScalar(1.0);car3dScene.add(car3dGroup);
+  const P=(color,metal,rough,extra)=>new T.MeshPhysicalMaterial(Object.assign({color,metalness:metal,roughness:rough},extra||{}));
+  const body=P(CAR_COLOR,.28,.32,{clearcoat:1,clearcoatRoughness:.06}),
+   trim=P(0x14181d,.2,.6),glass=P(0x0d2236,.85,.06),rubber=P(0x0b0c0e,0,.92),
+   rimM=P(0xdfe5ea,.95,.18),chrome=P(0xb4bec7,.95,.15),
+   head=P(0xfffbe8,.1,.15,{emissive:0xfff2c0,emissiveIntensity:1.6}),
+   tail=P(0xb3101f,.1,.3,{emissive:0x5a0008,emissiveIntensity:.7});
+  car3dMats={tail,head};
   const add=m=>{car3dGroup.add(m);return m};
-  /* صندوق بحواف مستديرة (ExtrudeGeometry مع bevel) لإعطاء ألواح حقيقية بدل المكعبات الحادة */
-  const rbox=(w,h,d,m,x,y,z,b=.06)=>{
-   b=Math.min(b,w/2.2,h/2.2,d/2.2);const sw=Math.max(.001,w-2*b),sh=Math.max(.001,h-2*b),sh2=new T.Shape();
-   sh2.moveTo(-sw/2,-sh/2);sh2.lineTo(sw/2,-sh/2);sh2.lineTo(sw/2,sh/2);sh2.lineTo(-sw/2,sh/2);sh2.lineTo(-sw/2,-sh/2);
-   const g=new T.ExtrudeGeometry(sh2,{depth:Math.max(.001,d-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:2,curveSegments:1});g.center();
-   const o=new T.Mesh(g,m);o.position.set(x,y,z);return add(o)};
-  const cyl=(r,h,m,x,y,z,ax)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r,h,22),m);o.position.set(x,y,z);if(ax==='x')o.rotation.z=Math.PI/2;else if(ax==='z')o.rotation.x=Math.PI/2;return add(o)};
-  const W=1.8,Ln=3.3;
-  /* الهيكل السفلي، غطاء المحرك، الحجرة الزجاجية والسقف */
-  rbox(W,.6,Ln,body,0,.66,0,.1);
-  rbox(W-.1,.16,1.1,body,0,1.02,1.08,.07);
-  rbox(1.62,.8,1.78,glass,0,1.38,-.3,.08);
-  rbox(1.72,.1,1.9,body,0,1.8,-.3,.05);
-  for(const x of [-1,1]){rbox(.1,.82,.16,body,x*.83,1.38,.56,.03);rbox(.1,.82,.18,body,x*.83,1.38,-.3,.03);rbox(.1,.82,.22,body,x*.83,1.38,-1.14,.03)}
-  rbox(1.64,.1,.1,body,0,1.74,.64,.03);
-  /* أبواب وخطوط وأيدي وعتبات ومرايا */
-  for(const x of [-1,1]){
-   rbox(.03,.5,.03,dark,x*.905,.7,.15,.01);rbox(.03,.5,.03,dark,x*.905,.7,-.78,.01);
-   rbox(.04,.05,.22,chrome,x*.915,.9,.32,.015);rbox(.04,.05,.22,chrome,x*.915,.9,-.58,.015);
-   rbox(.16,.07,1.7,dark,x*.92,.37,-.1,.03);
-   rbox(.1,.2,.22,dark,x*1.0,1.28,.78,.04);rbox(.2,.04,.04,dark,x*.93,1.3,.76,.015);
-   for(const z of [-1.12,1.12]){const fl=rbox(.34,.1,1.02,dark,x*.93,.96,z,.04)}
-   rbox(.04,.04,1.9,chrome,x*.62,1.87,-.3,.015);
-  }
-  /* الأمام: المصد، الشبكة، المصابيح المستديرة، إشارات الدوران، اللوحة */
-  rbox(W+.04,.24,.2,dark,0,.4,Ln/2,.07);
-  rbox(1.05,.3,.07,dark,0,.74,Ln/2+.01,.03);for(let i=0;i<5;i++)rbox(.95,.02,.04,chrome,0,.63+i*.055,Ln/2+.05,.01);
-  for(const x of [-1,1]){cyl(.2,.07,chrome,x*.62,.82,Ln/2+.015,'z');cyl(.16,.08,head,x*.62,.82,Ln/2+.045,'z');rbox(.2,.1,.08,amber,x*.87,.63,Ln/2+.02,.02)}
-  rbox(.5,.13,.03,plate,0,.42,Ln/2+.115,.01);
-  /* الخلف: مصد، مصابيح خلفية (تتوهّج عند الفرامل)، لوحة، عجلة احتياط */
-  rbox(W+.04,.24,.2,dark,0,.4,-Ln/2,.07);
-  for(const x of [-1,1]){rbox(.2,.44,.08,tail,x*.75,.92,-Ln/2-.02,.03)}
-  rbox(.5,.13,.03,plate,0,.42,-Ln/2-.115,.01);
-  cyl(.37,.24,rubber,0,1.0,-Ln/2-.2,'z');cyl(.22,.255,body,0,1.0,-Ln/2-.2,'z');
-  /* العجلات: إطار + جنط + مسامير */
-  const wheel=(x,z)=>{const r=.39;cyl(r,.3,rubber,x,r,z,'x');cyl(r*.7,.31,rimM,x,r,z,'x');cyl(r*.26,.33,dark,x,r,z,'x');
-   const sx=x<0?-1:1;for(let i=0;i<6;i++){const a=i*Math.PI/3,p=new T.Mesh(new T.CylinderGeometry(.025,.025,.04,8),chrome);p.rotation.z=Math.PI/2;p.position.set(x+sx*.165,r+Math.sin(a)*r*.42,z+Math.cos(a)*r*.42);add(p)}
-   for(let i=0;i<5;i++){const a=i*Math.PI*2/5,sp=rbox(.03,.05,r*.62,chrome,x+sx*.16,r,z,.01);sp.rotation.x=a}};
-  for(const z of [-Ln*.3,Ln*.3])for(const x of [-W*.52,W*.52])wheel(x,z);
-  /* ظل ناعم تحت السيارة */
-  const shadow=new T.Mesh(new T.CircleGeometry(1.7,32),new T.MeshBasicMaterial({color:0x07101b,transparent:true,opacity:.3,depthWrite:false}));
-  shadow.rotation.x=-Math.PI/2;shadow.position.y=.012;shadow.scale.set(1.0,1.25,1);add(shadow);
+  /* شكل جانبي بزوايا مستديرة ثم بثقه بعرض السيارة */
+  const rshape=(pts,r)=>{const s=new T.Shape(),n=pts.length;
+   for(let i=0;i<n;i++){const p0=pts[(i+n-1)%n],p1=pts[i],p2=pts[(i+1)%n],rr=Array.isArray(r)?r[i]:r,
+    d1=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),d2=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),k1=Math.min(rr,d1/2)/d1,k2=Math.min(rr,d2/2)/d2,
+    a=[p1[0]+(p0[0]-p1[0])*k1,p1[1]+(p0[1]-p1[1])*k1],b=[p1[0]+(p2[0]-p1[0])*k2,p1[1]+(p2[1]-p1[1])*k2];
+    if(i===0)s.moveTo(a[0],a[1]);else s.lineTo(a[0],a[1]);s.quadraticCurveTo(p1[0],p1[1],b[0],b[1])}
+   s.closePath();return s};
+  const prism=(pts,r,w,m,x,bev)=>{bev=bev==null?.05:bev;const g=new T.ExtrudeGeometry(rshape(pts,r),{depth:Math.max(.002,w-2*bev),bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev*.8,bevelSegments:4,curveSegments:10});
+   g.translate(0,0,-(w-2*bev)/2);g.rotateY(-Math.PI/2);g.computeVertexNormals();const o=new T.Mesh(g,m);o.position.x=x||0;return add(o)};
+  const ell=(rx,ry,rz,m,x,y,z)=>{const o=new T.Mesh(new T.SphereGeometry(1,20,14),m);o.scale.set(rx,ry,rz);o.position.set(x,y,z);return add(o)};
+  const cyl=(r,h,m,x,y,z)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r,h,28),m);o.position.set(x,y,z);o.rotation.z=Math.PI/2;return add(o)};
+  const slab=(w,h,d,m,x,y,z)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);return add(o)};
+  /* الهيكل السفلي مع غطاء المحرك والصندوق (واجهة مائلة) */
+  prism([[-1.98,.30],[-2.04,.62],[-1.93,.93],[-1.05,.99],[1.0,1.0],[1.82,.87],[2.04,.64],[1.98,.30]],[.06,.16,.22,.3,.3,.3,.2,.06],1.78,body,0,.07);
+  /* الزجاج + السقف + الأعمدة */
+  prism([[-1.22,.96],[-.96,1.47],[.52,1.49],[1.04,.96]],.1,1.6,glass,0,.035);
+  prism([[-1.04,1.44],[-.93,1.55],[.46,1.57],[.64,1.44]],[.08,.12,.12,.06],1.6,body,0,.04);
+  prism([[.53,1.47],[.63,1.47],[1.07,.96],[.93,.96]],.02,1.66,body,0,.02);
+  prism([[-.2,.97],[-.1,.97],[-.1,1.47],[-.2,1.47]],.02,1.66,body,0,.02);
+  prism([[-1.26,.96],[-1.1,.96],[-.9,1.5],[-1.0,1.5]],.02,1.66,body,0,.02);
+  /* مرايا */
+  for(const s of [-1,1])ell(.075,.06,.1,body,s*.97,1.1,.7);
+  /* أقواس العجلات + العجلات */
+  const wheel=(x,z)=>{const r=.37,s=x<0?-1:1;
+   cyl(r+.1,.03,trim,x+s*.03,r+.005,z);               /* قوس العجلة */
+   cyl(r,.27,rubber,x,r,z);cyl(r*.72,.28,rimM,x,r,z);cyl(r*.5,.285,trim,x,r,z);
+   for(let i=0;i<5;i++){const sp=slab(.02,r*.62,.06,rimM,x+s*.145,r,z);sp.geometry.translate(0,r*.31,0);sp.position.set(x+s*.145,r,z);sp.rotation.x=i*Math.PI*2/5}
+   cyl(r*.17,.3,chrome,x,r,z)};
+  for(const z of [-1.3,1.3])for(const x of [-.86,.86])wheel(x,z);
+  /* الأمام: مصد سفلي، شبكة، مصابيح */
+  prism([[1.84,.27],[2.07,.31],[2.1,.5],[1.86,.5]],.05,1.64,trim,0,.04);
+  slab(.86,.17,.05,trim,0,.69,2.05);for(let i=0;i<3;i++)slab(.8,.012,.052,chrome,0,.64+i*.045,2.055);
+  for(const s of [-1,1]){ell(.25,.07,.06,head,s*.6,.82,2.0);ell(.2,.02,.05,chrome,s*.6,.9,2.0)}
+  /* الخلف: مصد ومصابيح خلفية عريضة */
+  prism([[-1.88,.27],[-2.06,.31],[-2.08,.5],[-1.9,.5]],.05,1.64,trim,0,.04);
+  for(const s of [-1,1])slab(.46,.11,.05,tail,s*.58,.82,-2.05);
+  slab(1.0,.02,.04,tail,0,.84,-2.055);
+  /* ظل ناعم بتدرج شعاعي (بدون حواف مربعة) */
+  {const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,6,64,64,62);g.addColorStop(0,'rgba(5,10,18,.55)');g.addColorStop(.6,'rgba(5,10,18,.28)');g.addColorStop(1,'rgba(5,10,18,0)');x.fillStyle=g;x.fillRect(0,0,128,128);
+   const sh=new T.Mesh(new T.PlaneGeometry(3.3,4.9),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.012;add(sh)}
  }
  function ensureCar3D(){
   if(car3dRenderer&&car3dGroup)return true;if(car3dFailed||!window.THREE)return false;
@@ -5825,7 +5830,7 @@ function ZCarDriver(cfg){
  const STAT={driving:'سير مستمر',reverse:'رجوع للخلف',stopped:'متوقف',choose:'تقاطع · اختر يمين أو يسار',deadend:'نهاية الطريق · ارجع للخلف',boundary:'حدود المنطقة المفتوحة'};
  function statText(){const S=driver.state;if(!S.ready)return placeNote||'ننتظر تحميل الطرق';return STAT[S.status]||'على الطريق'}
  function updateHud(force){const now=performance.now();if(!force&&now-lastHud<100)return;lastHud=now;const S=driver.state;
-  const k=$('zvKmh'),t=$('zvStat');if(k)k.textContent=Math.round(S.v*3.6);if(t)t.textContent=statText();
+  const k=$('zvKmh'),t=$('zvStat');if(k)k.textContent=Math.round(S.v*3.6);if(t)t.textContent=statText()+seatNote();
   hud.classList.toggle('zv-turn-left',S.steer<0);hud.classList.toggle('zv-turn-right',S.steer>0);
   const up=hud.querySelector('[data-dir=up]');if(up){const on=S.cruise&&!S.wantRev;up.classList.toggle('cruise-on',on);const sm=up.querySelector('small');if(sm)sm.textContent=on?'إيقاف':'سير';const sp=up.querySelector('span');if(sp)sp.textContent=on?'⏸':'▶'}
   const dn=hud.querySelector('[data-dir=down]');if(dn){dn.classList.toggle('cruise-on',S.cruise&&S.wantRev)}}
@@ -5912,18 +5917,18 @@ function ZCarDriver(cfg){
  function carDb(){return db&&id?db.ref('zouiCars'):null}
  function publishCar(force){try{if(!carMode||!db||!id||!pos)return;const now=Date.now(),S=driver.state,key=pos.lat.toFixed(6)+pos.lng.toFixed(6)+carHeading.toFixed(2);
   if(!force&&now-lastCarPublish<250)return;if(!force&&key===lastPubKey&&now-lastCarPublish<2000)return;lastCarPublish=now;lastPubKey=key;
-  db.ref('zouiCars/'+id).set({lat:pos.lat,lng:pos.lng,heading:carHeading,icon:CAR_TYPES[carType].icon,type:carType,name:String(nick||'لاعب').slice(0,20),sp:Math.round((S.rev?-S.v:S.v)*10)/10,t:now}).catch(()=>{})}catch(e){}}
+  db.ref('zouiCars/'+id).set({lat:pos.lat,lng:pos.lng,heading:carHeading,icon:CAR_TYPES[carType].icon,type:carType,seats:seatCap(),hn:hornStamp,name:String(nick||'لاعب').slice(0,20),sp:Math.round((S.rev?-S.v:S.v)*10)/10,t:now}).catch(()=>{})}catch(e){}}
  function removePublishedCar(){try{if(db&&id)db.ref('zouiCars/'+id).remove().catch(()=>{})}catch(e){}}
  function removeRemoteCar(k){const r=remoteCars[k];if(r){try{map.removeLayer(r.m)}catch(e){}delete remoteCars[k]}}
  /* سيارات اللاعبين الآخرين: نفس نموذج سيارتك (لقطات من 30 زاوية) وتتحرك بسلاسة مع تقدير للموضع بين التحديثات */
  function showRemoteCar(k,v){try{
-  if(!v||k===id||!isFinite(v.lat)||!isFinite(v.lng)){removeRemoteCar(k);return}
+  if(v&&v.riding&&k!==id){ridersOf[k]={d:v.riding,t:Date.now()};removeRemoteCar(k);return}delete ridersOf[k];if(!v||k===id||!isFinite(v.lat)||!isFinite(v.lng)){removeRemoteCar(k);return}
   const h=isFinite(v.heading)?v.heading:0;let r=remoteCars[k];
   if(!r){const f=getCarFrame(h),html=f?'<img class="zv-rc" draggable="false" alt="" src="'+f.src+'">':'<div class="zv-car-fallback">'+CAR_SVG+'</div>';
-   const m=L.marker([v.lat,v.lng],{icon:L.divIcon({className:'zv-car-icon',html,iconSize:[168,116],iconAnchor:[84,58]}),zIndexOffset:1700,keyboard:false,interactive:false}).addTo(map);
+   const m=L.marker([v.lat,v.lng],{icon:L.divIcon({className:'zv-car-icon',html,iconSize:[168,116],iconAnchor:[84,58]}),zIndexOffset:1700,keyboard:false,interactive:true}).addTo(map);m.on('click',()=>askBoard(k));
    try{m.bindTooltip(String(v.name||'لاعب').slice(0,20)+' 🚗',{permanent:true,direction:'top',offset:[0,-34],opacity:.92})}catch(e){}
-   r=remoteCars[k]={m,lat:v.lat,lng:v.lng,h,k:f?f.k:-1,tlat:v.lat,tlng:v.lng,th:h,sp:0,rx:Date.now()}}
-  r.tlat=v.lat;r.tlng=v.lng;r.th=h;r.sp=+v.sp||0;r.rx=Date.now();
+   r=remoteCars[k]={m,hn:v.hn||0,seats:+v.seats||0,name:String(v.name||'لاعب').slice(0,20),lat:v.lat,lng:v.lng,h,k:f?f.k:-1,tlat:v.lat,tlng:v.lng,th:h,sp:0,rx:Date.now()}}
+  r.tlat=v.lat;r.tlng=v.lng;r.th=h;r.sp=+v.sp||0;r.rx=Date.now();r.seats=+v.seats||0;if(v.hn&&v.hn!==r.hn){r.hn=v.hn;remoteHonk(r)}
  }catch(e){}}
  function remoteTick(){try{
   const nowt=Date.now();let near=null,nd=1e9;
@@ -5948,6 +5953,84 @@ function ZCarDriver(cfg){
  const garageOldBtn=$('zvGarageBtn');if(garageOldBtn)garageOldBtn.remove();
  const carWatchTimer=setInterval(()=>{if(canPlay())watchRemoteCars()},3000);
  addEventListener('beforeunload',()=>{clearInterval(carWatchTimer);removePublishedCar();try{if(remoteCarsRef&&remoteCarsHandler)remoteCarsRef.off('child_added',remoteCarsHandler)}catch(e){}});
+ /* ===== 🚗 إضافات السيارة: منبه صوتي · شراء بالجواهر · ترقية مقاعد الأصدقاء بالتوكن · ركوب الأصدقاء ===== */
+ const CAR_GEMS=20,SEAT_COST=5000,SEAT_MAX=4;
+ const zb=()=>window.ZB||{};
+ const hasCar=()=>!!(zb().has&&zb().has('car'));
+ function seatCap(){let l=0;for(let i=1;i<=SEAT_MAX;i++)if(zb().has&&zb().has('cs'+i))l=i;return l}
+ const ridersOf={};
+ function ridersCount(did){const n=Date.now();let c=0;for(const k in ridersOf){const x=ridersOf[k];if(n-x.t>15000){delete ridersOf[k];continue}if(x.d===did&&k!==id)c++}return c}
+ function seatNote(){if(!carMode)return'';const cap=seatCap();return cap>0?' · 👥 '+ridersCount(id)+'/'+cap:''}
+ /* --- المنبه --- */
+ let hornStamp=0,hornNode=null;
+ function hornCtx(){try{if(typeof opt==='undefined'||!opt.sound)return null;return ac()}catch(e){return null}}
+ function hornStart(){if(hornNode)return;const c=hornCtx();if(!c)return;
+  try{const t=c.currentTime,g=c.createGain(),lp=c.createBiquadFilter(),os=[392,494,588].map((f,i)=>{const o=c.createOscillator();o.type=i<2?'sawtooth':'square';o.frequency.value=f*(1+(i?.004*i:0));const og=c.createGain();og.gain.value=i<2?.5:.12;o.connect(og);og.connect(lp);o.start(t);return o});
+   lp.type='lowpass';lp.frequency.value=2100;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.2,t+.03);lp.connect(g);g.connect(c.destination);hornNode={c,g,os,t0:t}}catch(e){hornNode=null}}
+ function hornStop(){if(!hornNode)return;const n=hornNode;hornNode=null;try{const t=Math.max(n.c.currentTime,n.t0+.18);n.g.gain.cancelScheduledValues(n.c.currentTime);n.g.gain.setValueAtTime(n.g.gain.value,n.c.currentTime);n.g.gain.linearRampToValueAtTime(.0001,t+.08);setTimeout(()=>{try{n.os.forEach(o=>o.stop())}catch(e){}},t*1000-n.c.currentTime*1000+200)}catch(e){}}
+ function hornDown(){hornStart();try{const b=$('zvHorn');if(b)b.classList.add('on')}catch(e){}
+  hornStamp=Date.now();try{publishCar(true)}catch(e){}}
+ function hornUp(){hornStop();try{const b=$('zvHorn');if(b)b.classList.remove('on')}catch(e){}}
+ function remoteHonk(r){try{if(!pos)return;const d=map.distance([r.lat,r.lng],pos),v=Math.pow(Math.max(0,1-d/220),1.6);if(v<.02)return;const c=hornCtx();if(!c)return;
+  const t=c.currentTime,g=c.createGain(),lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1700;lp.connect(g);g.connect(c.destination);
+  [392,494].forEach(f=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(lp);o.start(t);o.stop(t+.7)});
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.16*v,t+.03);g.gain.setValueAtTime(.16*v,t+.5);g.gain.linearRampToValueAtTime(.0001,t+.68)}catch(e){}}
+ {const hb=document.createElement('button');hb.id='zvHorn';hb.type='button';hb.innerHTML='<span>📯</span><small>منبه</small>';hb.setAttribute('aria-label','منبه السيارة');
+  const st=document.createElement('style');st.textContent='#zvHorn{position:absolute;right:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:54px;height:54px;border-radius:50%;border:2px solid #ffffffc9;background:linear-gradient(145deg,#e0a21b,#7a4a06);color:#fff;font:900 20px Tahoma;line-height:1;padding:0;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 10px #000c,inset 0 2px 0 #ffffff55}#zvHorn small{font-size:9px;font-weight:800}#zvHorn.on{background:#ffd23f;color:#17232c;transform:scale(.94)}'
+   +'#zvRideExit{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:6100;background:#b83232;color:#fff;border:2px solid #fff;border-radius:18px;padding:9px 18px;font:800 14px Tahoma;box-shadow:0 4px 14px #000b;display:none}#zvRideExit.on{display:block}'
+   +'#zvGar{position:fixed;inset:0;z-index:7000;background:#06111bea;display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;direction:rtl;font-family:Tahoma,sans-serif}#zvGar.on{display:flex}#zvGarBox{width:min(400px,96%);max-height:90%;overflow:auto;background:linear-gradient(145deg,#18354b,#101a27);border:2px solid #ffd23f;border-radius:20px;padding:16px;color:#fff;text-align:center;box-shadow:0 10px 35px #000c}'
+   +'#zvGarBox .r{display:flex;align-items:center;gap:8px;background:#ffffff12;border:1px solid #ffffff1c;border-radius:12px;padding:8px 10px;margin:6px 0;text-align:right}#zvGarBox .r b{flex:1;font-size:14px}#zvGarBox button{min-height:36px;padding:6px 12px;border-radius:12px;border:0;background:linear-gradient(#ffe680,#ffc21a);color:#17232c;font:800 13px Tahoma}#zvGarBox button.x{background:#33485a;color:#fff}#zvGarBox button[disabled]{opacity:.45}';
+  document.head.append(st);hud.append(hb);
+  hb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{hb.setPointerCapture(e.pointerId)}catch(_){}hornDown()});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>hb.addEventListener(ev,hornUp));
+  addEventListener('keydown',e=>{if(carMode&&!e.repeat&&e.key.toLowerCase()==='h')hornDown()});addEventListener('keyup',e=>{if(carMode&&e.key.toLowerCase()==='h')hornUp()})}
+ /* --- ركوب الأصدقاء --- */
+ let riding=null,rideTimer=0,rideBeat=0,rideLastPush=0;
+ const rideBtn=document.createElement('button');rideBtn.id='zvRideExit';rideBtn.type='button';rideBtn.textContent='🚪 النزول من السيارة';document.body.append(rideBtn);
+ function askBoard(k){try{if(carMode||riding)return;const r=remoteCars[k];if(!r||!pos)return;const cap=r.seats|0,cnt=ridersCount(k);
+  if(cap<1){safeToast('🚫 هذه السيارة لا تتسع لركاب');return}
+  if(cnt>=cap){safeToast('🚫 السيارة ممتلئة ('+cnt+'/'+cap+')');return}
+  if(map.distance(pos,[r.lat,r.lng])>45){safeToast('اقترب من السيارة أكثر لتركب');return}
+  if(confirm('🚗 هل تركب مع '+(r.name||'اللاعب')+'؟ (المقاعد '+cnt+'/'+cap+')'))board(k)}catch(e){}}
+ function board(k){riding=k;paused=true;hideDog(true);try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='.15'}catch(e){}
+  rideBtn.classList.add('on');rideBeat=0;rideTick();rideTimer=setInterval(rideTick,100);try{db.ref('zouiCars/'+id).onDisconnect().remove()}catch(e){}safeToast('🚗 ركبت مع صديقك!')}
+ function rideTick(){try{if(!riding)return;const r=remoteCars[riding];if(!r||Date.now()-r.rx>8000){dismount('🚪 انتهت الرحلة');return}
+  pos=L.latLng(r.lat,r.lng);if(meMk)meMk.setLatLng(pos);if(map.distance(map.getCenter(),pos)>.15)map.panTo(pos,{animate:false});
+  const n=Date.now();if(n-rideLastPush>130){rideLastPush=n;try{window.pushPos&&pushPos(false)}catch(e){}}
+  if(n-rideBeat>4000){rideBeat=n;db.ref('zouiCars/'+id).set({riding,t:n,name:String(nick||'لاعب').slice(0,20)}).catch(()=>{})}}catch(e){}}
+ function dismount(msg){if(!riding)return;clearInterval(rideTimer);rideTimer=0;riding=null;rideBtn.classList.remove('on');try{db.ref('zouiCars/'+id).remove().catch(()=>{})}catch(e){}
+  paused=false;hideDog(false);try{if(meMk&&meMk.getElement())meMk.getElement().style.opacity='1'}catch(e){}
+  try{window.pushPos&&pushPos(true);window.refreshMe&&refreshMe()}catch(e){}safeToast(msg||'🚪 نزلت من السيارة')}
+ rideBtn.onclick=()=>dismount();
+ setInterval(()=>{try{for(const k in remoteCars){const r=remoteCars[k];if(r&&r.m&&r.m.setTooltipContent){const cap=r.seats|0,txt=(r.name||'لاعب')+' 🚗'+(cap>0?' · 👥 '+ridersCount(k)+'/'+cap:'');if(txt!==r.tt){r.tt=txt;r.m.setTooltipContent(txt)}}}}catch(e){}},1000);
+ /* --- الورشة: الشراء والترقية --- */
+ const gar=document.createElement('div');gar.id='zvGar';gar.innerHTML='<div id="zvGarBox"></div>';document.body.append(gar);
+ gar.addEventListener('click',e=>{if(e.target===gar)gar.classList.remove('on')});
+ let garBusy=false;
+ function gems(){return (window.ZG&&+ZG.g)||0}
+ function buyCar(){if(garBusy)return;if(!zb().ok||!zb().ok()){safeToast('انتظر مزامنة رصيدك ثم أعد المحاولة');return}
+  if(hasCar()){return}if(gems()<CAR_GEMS){safeToast('💎 جواهرك لا تكفي ('+CAR_GEMS+' جوهرة)');return}
+  garBusy=true;db.ref('gems/'+id).transaction(c=>{c=+c||0;return c>=CAR_GEMS?c-CAR_GEMS:undefined}).then(r=>{
+   if(!r.committed){safeToast('💎 جواهرك لا تكفي');return}
+   if(!zb().give('car'))safeToast('تم الدفع لكن تعذّر حفظ السيارة، أعد المحاولة');else safeToast('🚗 مبروك! اشتريت السيارة')}).catch(()=>safeToast('تعذّر الشراء')).then(()=>{garBusy=false;garage2()})}
+ function buySeat(i){if(garBusy)return;if(!hasCar()){safeToast('اشترِ السيارة أولاً');return}if(seatCap()!==i-1){return}
+  if(!zb().spend||!zb().spend(SEAT_COST)){safeToast('🪙 رصيدك لا يكفي ('+SEAT_COST+' توكن)');return}
+  zb().give('cs'+i);safeToast('👥 صارت السيارة تتسع لـ '+i+(i===1?' صديق':' أصدقاء'));garage2()}
+ function garage2(){const box=$('zvGarBox');box.innerHTML='';const mk=(t,c,x)=>{const d=document.createElement(t);if(c)d.className=c;if(x!=null)d.textContent=x;return d};
+  box.append(mk('h3','', '🔧 ورشة السيارة'));
+  const bal=mk('div','',null);bal.style.cssText='font-size:13px;opacity:.9;margin-bottom:8px';bal.textContent='💎 '+gems()+'   ·   🪙 '+((zb().bal&&zb().bal())||0);box.append(bal);
+  const r1=mk('div','r');r1.append(mk('span','',null));r1.firstChild.textContent='🚙';r1.firstChild.style.fontSize='26px';r1.append(mk('b','','السيارة'));
+  if(hasCar())r1.append(mk('span','', '✅ تملكها'));else{const b=mk('button','','💎 '+CAR_GEMS+' شراء');b.onclick=buyCar;r1.append(b)}box.append(r1);
+  const cap=seatCap();const sl=mk('div','','👥 مقاعد الأصدقاء: '+cap+'/'+SEAT_MAX);box.append(sl);
+  for(let i=1;i<=SEAT_MAX;i++){const r=mk('div','r');r.append(mk('b','','ركوب '+i+(i===1?' صديق':' أصدقاء')));
+   if(cap>=i)r.append(mk('span','','✅'));else{const b=mk('button','','🪙 '+SEAT_COST);b.disabled=!hasCar()||cap!==i-1;b.onclick=()=>buySeat(i);r.append(b)}box.append(r)}
+  const n=mk('p','',null);n.style.cssText='font-size:12px;opacity:.8;line-height:1.7';n.textContent='الأصدقاء يركبون بالضغط على سيارتك على الخريطة وهم قريبون منها.';box.append(n);
+  const x=mk('button','x','إغلاق');x.onclick=()=>gar.classList.remove('on');box.append(x)}
+ function openGarage(){garage2();gar.classList.add('on')}
+ const garBtn=document.createElement('button');garBtn.type='button';garBtn.textContent='🔧 ورشة السيارة';garBtn.onclick=openGarage;$('bar').append(garBtn);
+ /* بوابة الدخول: لا قيادة بدون شراء */
+ carBtn.onclick=()=>{if(carMode){exitCar();return}if(riding){dismount();return}if(!hasCar()){openGarage();safeToast('🚗 اشترِ السيارة أولاً بـ '+CAR_GEMS+' 💎');return}enterCar()};
+
  // Expose small hooks for future vehicle and duel extensions.
  window.ZouiUpgrade={enterCar,exitCar,challenge,garage};
 }catch(e){console.error('ZOUI upgrade:',e)}
