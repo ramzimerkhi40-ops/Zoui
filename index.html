@@ -321,6 +321,8 @@ mine.forEach(p=>{if(!places.some(q=>q[0]===p[0]))places.push(p)});
 const blocked=new Set(load("zblock",[]));
 const STAD=L.latLng(35.29538,7.35280),MOUNT=L.latLng(CENTER[0]+.0325,CENTER[1]);
 
+/* حفظ مؤقت لصور الخريطة (ملف sw.js بجانب index.html) */
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 /* ===== الخريطة ===== */
 const map=L.map("map",{dragging:false,touchZoom:"center",doubleClickZoom:false,boxZoom:false,keyboard:false,scrollWheelZoom:"center",minZoom:14,maxZoom:19,bounceAtZoomLimits:false}).setView(CENTER,17);
 /* أقمار صناعية أوضح عند التكبير والتصغير:
@@ -359,7 +361,7 @@ const SatHD=L.TileLayer.extend({createTile:function(c,done){
  const probe=zz=>{const last=zz<=SAT_BASE;load(zz,im=>{if(!last&&satBad(im))probe(zz-1);else paint(im,zz)},()=>last?plain(zz):probe(zz-1))};
  probe(z);return cv}});
 const satLayer=new SatHD("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{detectRetina:SAT_RETINA,maxZoom:SAT_RETINA?20:19,maxNativeZoom:SAT_RETINA?SAT_NATIVE-1:SAT_NATIVE,keepBuffer:3,updateWhenIdle:false,updateInterval:150,attribution:"Imagery © Esri, Maxar"});
-const roadOverlay=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{detectRetina:SAT_RETINA,maxZoom:SAT_RETINA?20:19,maxNativeZoom:SAT_RETINA?18:19,opacity:.92,keepBuffer:3,updateWhenIdle:false,updateInterval:150,attribution:"© Esri"});
+const roadOverlay=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{detectRetina:SAT_RETINA,maxZoom:SAT_RETINA?20:19,maxNativeZoom:SAT_RETINA?18:19,opacity:.92,crossOrigin:"anonymous",keepBuffer:3,updateWhenIdle:false,updateInterval:150,attribution:"© Esri"});
 const layers={hybrid:L.layerGroup([satLayer,roadOverlay]),sat:satLayer,street:L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"})};
 /* خريطة مصغرة مستقلة: صور جوية وطرق ومواقع اللاعبين */
 const miniMap=L.map("miniMapCanvas",{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false}).setView(CENTER,17);
@@ -6019,10 +6021,10 @@ function ZCarDriver(cfg){
  const preSeen=new Set();let preAt=0;
  function preloadAhead(S,now){if(now-preAt<500||S.v<3)return;preAt=now;try{
   const lays=[];map.eachLayer(l=>{if(l instanceof L.TileLayer&&l._url&&l._map)lays.push(l)});
-  for(const l of lays){const z=l._tileZoom;if(z==null)continue;const zz=l._getZoomForUrl(),n=Math.pow(2,zz),sat=/World_Imagery/.test(l._url);
+  for(const l of lays){const z=l._tileZoom;if(z==null)continue;const zz=l._getZoomForUrl(),n=Math.pow(2,zz);
    for(const sec of [3,5,7])for(const side of [-1,0,1]){const d=S.v*sec,a=S.heading+side*Math.atan2(90,d),la=S.lat+Math.cos(a)*d/111320,ln=S.lng+Math.sin(a)*d/(111320*Math.cos(S.lat*Math.PI/180)),
      x=Math.floor((ln+180)/360*n),r=la*Math.PI/180,y=Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n),u=L.Util.template(l._url,{s:'a',x,y,z:zz});
-    if(preSeen.has(u))continue;preSeen.add(u);const im=new Image();if(sat)im.crossOrigin='anonymous';im.src=u}}
+    if(preSeen.has(u))continue;preSeen.add(u);const im=new Image();if(/arcgisonline/.test(l._url))im.crossOrigin='anonymous';im.src=u}}
   if(preSeen.size>600)preSeen.clear()}catch(e){}}
  function carLoop(){if(!carMode){carRaf=0;return}carRaf=requestAnimationFrame(carLoop);try{driveStep()}catch(e){console.warn('car loop',e)}}
  function exitCar(){if(!carMode)return;carMode=false;document.body.classList.remove('zv-driving');cancelAnimationFrame(carRaf);carRaf=0;driver.brake();driver.state.ready=false;driver.state.v=0;carSpeed=0;
