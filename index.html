@@ -6290,5 +6290,155 @@ function ZCarDriver(cfg){
   } catch(e){console.error('Vehicle dock:',e)}
 })();
 </script>
+<!-- ===== ⚽ كرة القدم · المرحلة 1: تجهيز الملعب الأصلي + المدخل + إنشاء/انضمام لمباراة + نقل اللاعب (بدون لعب بالكرة) ===== -->
+<style id="zfb-style">
+.zfbm{text-align:center;font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px #000b) drop-shadow(0 0 8px #7dff6e);cursor:pointer}.zfbm small{display:block;font:700 10px Tahoma,sans-serif;color:#fff;background:#0b6b2ccc;border-radius:8px;padding:0 6px;margin-top:1px;white-space:nowrap}
+#zfbe{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 215px);transform:translateX(-50%);z-index:1301;padding:9px 20px;min-height:44px;font-size:15px;background:linear-gradient(#7dff6e,#2ecc40);color:#052;animation:zvUp .25s ease-out}
+#zfbe[hidden]{display:none}
+#zfbh{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 140px);transform:translateX(-50%);z-index:2600;background:#0b6b2ce6;color:#fff;font:700 14px Tahoma,sans-serif;padding:8px 12px;border-radius:14px;box-shadow:0 4px 14px #000a;direction:rtl;text-align:center;max-width:92vw}#zfbh button{margin-right:8px;padding:3px 10px;min-height:30px}
+#zfb{position:fixed;inset:0;z-index:2650;background:radial-gradient(120% 60% at 50% 0,#0f3d1ff8,#050a10fb 70%);display:flex;flex-direction:column;direction:rtl;color:#fff;font-family:Tahoma,sans-serif;animation:zvUp .25s ease-out}#zfb[hidden]{display:none}
+#zfb .h{padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;border-bottom:1px solid #7dff6e55;background:linear-gradient(#0f3d1f,#0b1721);display:flex;align-items:center;gap:8px}#zfb .h b{flex:1;font-size:18px;color:#7dff6e}
+#zfb .m{flex:1;overflow:auto;padding:8px}#zfb .s{color:#7dff6e;font-size:14px;margin:10px 2px 4px}
+#zfb .r{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0b1721cc;border:1px solid #ffffff22;border-radius:10px;padding:6px 10px;margin:4px 0;font-size:13px}
+#zfb .bx{background:#0b1721cc;border:1px solid #ffffff22;border-radius:12px;padding:8px;margin:6px 0;text-align:center;font-size:13px}
+#zfb .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:4px 0}#zfb .chips button.on{background:linear-gradient(#7dff6e,#2ecc40);color:#052}
+#zfb .tm{display:grid;grid-template-columns:1fr 1fr;gap:6px}#zfb .tm>div{background:#0b1721cc;border:1px solid #ffffff22;border-radius:12px;padding:6px;font-size:13px;min-height:90px}#zfb .tm b{display:block;margin-bottom:4px}
+#zfb input{width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #7dff6e88;background:#0008;color:#fff;font-size:16px;text-align:center;letter-spacing:3px;text-transform:uppercase}
+#zfbc{position:fixed;right:6px;top:50%;transform:translateY(-50%);z-index:2700;background:#000d;border:1px solid #7dff6e;border-radius:12px;padding:6px;font:11px Tahoma,sans-serif;color:#fff;direction:ltr;max-width:190px}#zfbc button{padding:2px 6px;min-height:28px;margin:1px;font-size:13px}#zfbc pre{margin:4px 0 0;white-space:pre-wrap;font-size:10px}
+</style>
+<script>
+(function(){try{
+ const $$=i=>document.getElementById(i);
+ const mk=(t,css,txt)=>{const e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e};
+ const bt=(t,f,css)=>{const b=document.createElement("button");b.type="button";b.textContent=t;if(css)b.style.cssText=css;b.onclick=f;return b};
+ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},sv_=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+ const G=f=>{try{return f()}catch(e){return undefined}};
+ /* ============ إعداد الملعب الأصلي (يستعمل إحداثيات stadium() نفسها — لا ملعب بديل) ============
+    بعد المعايرة (افتح اللعبة بـ ?fbcal=1) ضع القيم النهائية هنا ليراها كل اللاعبين:
+    dLat/dLng = إزاحة المركز بالدرجات · ang = زاوية الدوران (درجات، 0 = الطول شرق-غرب) · len/wid = الطول والعرض بالأمتار */
+ const FIXED={dLat:0,dLng:0,ang:0,len:105,wid:68};
+ const CALMODE=/[?&]fbcal=1/.test(location.search);
+ const CAL=Object.assign({},FIXED,CALMODE?ld("zfb_cal",{}):{});
+ const MLAT=111320,cen=()=>stadium(),kx=()=>MLAT*Math.cos(cen().lat*Math.PI/180);
+ function P(x,y){const c=cen(),a=CAL.ang*Math.PI/180,dx=x*Math.cos(a)-y*Math.sin(a),dy=x*Math.sin(a)+y*Math.cos(a);return[c.lat+CAL.dLat+dy/MLAT,c.lng+CAL.dLng+dx/kx()]}
+ function inv(la,ln){const c=cen(),dy=(la-c.lat-CAL.dLat)*MLAT,dx=(ln-c.lng-CAL.dLng)*kx(),a=CAL.ang*Math.PI/180;return[dx*Math.cos(a)+dy*Math.sin(a),-dx*Math.sin(a)+dy*Math.cos(a)]}
+ /* ============ رسم الملعب فوق الملعب الحقيقي ============ */
+ let grp=null,lastZ=-1;
+ const ring=(cx,cy,r,a0,a1,n)=>{const o=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push(P(cx+r*Math.cos(a),cy+r*Math.sin(a)))}return o};
+ const rect=(x0,x1,y0,y1)=>[P(x0,y0),P(x1,y0),P(x1,y1),P(x0,y1)];
+ const closed=a=>a.concat([a[0]]);
+ function build(){const l=CAL.len/2,w=CAL.wid/2,low=document.body.classList.contains("q-low"),lw=map.getZoom()>=19?3:2,g=L.layerGroup(),N={interactive:false};
+  /* العشب: إطار خارجي + أشرطة قصّ متناوبة */
+  L.polygon(rect(-l-5,l+5,-w-5,w+5),Object.assign({stroke:false,fillColor:"#1d6b2c",fillOpacity:.3},N)).addTo(g);
+  const n=low?2:10,A=[],B=[];for(let i=0;i<n;i++){const x0=-l+i*CAL.len/n,x1=x0+CAL.len/n;(i%2?A:B).push([rect(x0,x1,-w,w)])}
+  L.polygon(A,Object.assign({stroke:false,fillColor:"#44b858",fillOpacity:.3},N)).addTo(g);L.polygon(B,Object.assign({stroke:false,fillColor:"#2c8a3c",fillOpacity:.3},N)).addTo(g);
+  /* الخطوط: الحدود · خط المنتصف · دائرة المنتصف · منطقتا الجزاء · منطقتا المرمى · أقواس الجزاء · الأركان */
+  const ln=[closed(rect(-l,l,-w,w)),[P(0,-w),P(0,w)],ring(0,0,9.15,0,Math.PI*2,48)];
+  [-1,1].forEach(s=>{ln.push(closed(rect(s*l,s*(l-16.5),-20.16,20.16)));ln.push(closed(rect(s*l,s*(l-5.5),-9.16,9.16)));const th=Math.acos(5.5/9.15),b=s>0?Math.PI:0;ln.push(ring(s*(l-11),0,9.15,b-th,b+th,24))});
+  [[-l,-w,0,Math.PI/2],[l,-w,Math.PI/2,Math.PI],[l,w,Math.PI,Math.PI*1.5],[-l,w,Math.PI*1.5,Math.PI*2]].forEach(c=>ln.push(ring(c[0],c[1],1,c[2],c[3],8)));
+  L.polyline(ln,Object.assign({color:"#fff",weight:lw,opacity:.92,lineCap:"round"},N)).addTo(g);
+  /* نقطة المنتصف ونقطتا الجزاء */
+  const dot=(x,y,r)=>L.circle(P(x,y),Object.assign({radius:r,color:"#fff",fillColor:"#fff",fillOpacity:1,weight:1},N)).addTo(g);
+  dot(0,0,.45);dot(l-11,0,.4);dot(-(l-11),0,.4);
+  /* المرميان والشباك */
+  [-1,1].forEach(s=>{const D=2.44,Wg=3.66;
+   L.polygon([P(s*l,-Wg),P(s*(l+D),-Wg),P(s*(l+D),Wg),P(s*l,Wg)],Object.assign({stroke:false,fillColor:"#fff",fillOpacity:.14},N)).addTo(g);
+   if(!low){const net=[];for(let x=.61;x<D;x+=.61)net.push([P(s*(l+x),-Wg),P(s*(l+x),Wg)]);for(let y=-Wg+.61;y<Wg;y+=.61)net.push([P(s*l,y),P(s*(l+D),y)]);L.polyline(net,Object.assign({color:"#fff",weight:1,opacity:.6},N)).addTo(g)}
+   L.polyline([P(s*l,-Wg),P(s*(l+D),-Wg),P(s*(l+D),Wg),P(s*l,Wg)],Object.assign({color:"#fff",weight:lw+1,opacity:1,lineJoin:"round"},N)).addTo(g);
+   [-Wg,Wg].forEach(y=>dot(s*l,y,.18))});
+  return g}
+ function vis(){try{const z=map.getZoom(),want=z>=17;
+  if(want&&(!grp||lastZ!==z)){if(grp)map.removeLayer(grp);grp=build();grp.addTo(map)}else if(!want&&grp){map.removeLayer(grp);grp=null}lastZ=z}catch(e){console.error(e)}}
+ /* ============ المدخل ============ */
+ let ent=null;
+ function putEntrance(){if(ent)map.removeLayer(ent);const p=P(0,-(CAL.wid/2+9));
+  ent=L.marker(p,{icon:L.divIcon({className:"",html:'<div class="zfbm">🏟️<small>دخول كرة القدم</small></div>',iconSize:[110,52],iconAnchor:[55,26]}),zIndexOffset:260}).addTo(map);ent.on("click",()=>openEntry())}
+ const inStad=()=>{if(!pos)return false;const[x,y]=inv(pos.lat,pos.lng);return Math.abs(x)<=CAL.len/2+30&&Math.abs(y)<=CAL.wid/2+30};
+ const distS=()=>map.distance(pos,cen());
+ /* ============ الحالة والفحوص ============ */
+ const stKey=()=>"zfb_s_"+id,getS=()=>ld(stKey(),null);
+ const driving=()=>document.body.classList.contains("zv-driving");
+ function can(){if(!(started&&pos&&id&&db)){toast("ادخل المدينة أولاً");return false}
+  if(G(()=>ZG.hs||ZG.dead)){toast("🏥 لا يمكنك دخول المباراة الآن");return false}
+  if(G(()=>ZG.dragged||ZG.drag)){toast("🚫 لا يمكنك أثناء الجرّ");return false}
+  if(driving()){toast("🚗 انزل من السيارة أولاً");return false}return true}
+ /* ============ Firebase: fb/<رمز> ============ */
+ let LIST={},M=null,mcode=null,mon=null,lon=false;
+ const alpha="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",rcode=()=>{let s="";for(let i=0;i<6;i++)s+=alpha[Math.floor(Math.random()*alpha.length)];return s};
+ const cnt=(m,s)=>m&&m.p?Object.keys(m.p).filter(k=>m.p[k]&&m.p[k].s===s).length:0;
+ function attach(code){if(mcode===code&&mon)return;if(mon){try{db.ref("fb/"+mcode).off("value",mon)}catch(e){}mon=null}mcode=code;M=null;
+  if(!code)return;mon=db.ref("fb/"+code).on("value",s=>{M=s.val();if(!M&&mcode===code){const st=getS();if(st&&st.m===code)back("انتهت المباراة · عدت إلى مكانك");mcode=null}render()})}
+ function create(z,d){if(!can())return;if(!inStad()){toast("⚽ اقترب من الملعب أولاً");return}const code=rcode(),n=String(nick).slice(0,20);
+  db.ref("fb/"+code).set({h:id,n,z,d,st:"lobby",t:TS(),p:{[id]:{n,s:"a",t:TS()}}}).then(()=>{attach(code);toast("⚽ تم إنشاء المباراة "+code)}).catch(()=>toast("رفض الخادم — تأكد من إضافة قواعد fb"))}
+ function join(code,team){if(!can())return;if(!inStad()){toast("⚽ اقترب من الملعب أولاً");return}code=String(code||"").toUpperCase().trim();const m=(code===mcode&&M)||LIST[code];
+  if(!m){toast("لم أجد مباراة بهذا الرمز");return}if(m.st!=="lobby"){toast("بدأت المباراة بالفعل");return}
+  const t=team||(cnt(m,"a")<=cnt(m,"b")?"a":"b");if(cnt(m,t)>=m.z&&!(m.p&&m.p[id]&&m.p[id].s===t)){toast("هذا الفريق مكتمل");return}
+  db.ref("fb/"+code+"/p/"+id).set({n:String(nick).slice(0,20),s:t,t:TS()}).then(()=>attach(code)).catch(()=>toast("تعذّر الانضمام"))}
+ function leaveDb(code){const m=(code===mcode&&M)||LIST[code];if(m&&m.h===id&&m.st==="lobby")return db.ref("fb/"+code).remove().catch(()=>{});return db.ref("fb/"+code+"/p/"+id).remove().catch(()=>{})}
+ function leave(){const s=getS(),code=(s&&s.m)||mcode;if(code)leaveDb(code);if(s)back("↩️ غادرت الملعب وعدت إلى مكانك السابق");else{attach(null);render()}}
+ function start(){if(!M||M.h!==id||M.st!=="lobby")return;if(!M.p||!Object.keys(M.p).length)return;db.ref("fb/"+mcode+"/st").set("field").catch(()=>toast("تعذّر البدء"))}
+ /* ============ نقل اللاعب إلى مساحة المباراة وحفظ موقعه السابق ============ */
+ function enterField(code,m){if(getS())return;if(!can())return;const l=CAL.len/2,me=m.p[id],team=me.s,mates=Object.keys(m.p).filter(k=>m.p[k].s===team).sort(),i=mates.indexOf(id),n=mates.length;
+  const x=(team==="a"?-1:1)*l/2,y=((i+1)/(n+1)-.5)*CAL.wid*.8,pp=P(x,y);
+  sv_(stKey(),{m:code,lat:pos.lat,lng:pos.lng,t:Date.now(),team});
+  try{teleport(L.latLng(pp[0],pp[1]));map.setView(pos,19,{animate:false})}catch(e){}
+  toast("⚽ دخلت الملعب · فريق "+(team==="a"?"أ":"ب")+" — مرحلة التجهيز (بدون كرة)");hud();render()}
+ function back(why){const s=getS();try{localStorage.removeItem(stKey())}catch(e){}
+  if(s&&isFinite(s.lat))try{teleport(L.latLng(s.lat,s.lng))}catch(e){}
+  hud();toast(why||"↩️ عدت إلى مكانك السابق");render()}
+ let hd=null;
+ function hud(){const s=getS();if(!s){if(hd){hd.remove();hd=null}return}
+  if(!hd){hd=mk("div","");hd.id="zfbh";document.body.append(hd)}hd.textContent="";hd.append(mk("span","","⚽ مباراة "+s.m+" · فريق "+(s.team==="a"?"أ":"ب")),bt("↩️ العودة",leave))}
+ let lastWarn=0;
+ function clampTick(){const s=getS();if(!s||driving()||!pos)return;const l=CAL.len/2,w=CAL.wid/2,[x,y]=inv(pos.lat,pos.lng);
+  if(Math.abs(x)>l+6||Math.abs(y)>w+6){const pp=P(Math.max(-l-3,Math.min(l+3,x)),Math.max(-w-3,Math.min(w+3,y)));try{teleport(L.latLng(pp[0],pp[1]))}catch(e){}if(Date.now()-lastWarn>4000){lastWarn=Date.now();toast("🚧 ابقَ داخل مساحة المباراة")}}}
+ /* ============ الواجهة ============ */
+ const win=mk("div","");win.id="zfb";win.hidden=true;document.body.append(win);let open=false,sz=3,dur=5,codeIn="";
+ function openEntry(){if(!started){toast("ادخل المدينة أولاً");return}if(!inStad()){toast("⚽ الملعب على بُعد "+Math.round(distS())+" م — اقترب منه");return}open=true;win.hidden=false;render()}
+ function render(){if(!open)return;win.textContent="";const h=mk("div","");h.className="h";h.append(mk("b","","⚽ كرة القدم"),bt("✖",()=>{open=false;win.hidden=true},"padding:5px 12px;min-height:36px"));win.append(h);
+  const m=mk("div","");m.className="m";win.append(m);const sec=t=>{const d=mk("div","",t);d.className="s";m.append(d)};
+  const s=getS();
+  if(M&&M.p&&M.p[id]){ /* غرفة المباراة */
+   const bx=mk("div","");bx.className="bx";bx.append(mk("div","font-size:18px;color:#7dff6e","رمز المباراة: "+mcode),mk("div","opacity:.8;margin-top:4px",M.z+" ضد "+M.z+" · "+M.d+" دقائق · المضيف: "+M.n+" · "+(M.st==="field"?"داخل الملعب":"في الانتظار")));m.append(bx);
+   const tm=mk("div","");tm.className="tm";["a","b"].forEach(t=>{const c=mk("div","");c.append(mk("b","","فريق "+(t==="a"?"أ":"ب")+" ("+cnt(M,t)+"/"+M.z+")"));
+    Object.keys(M.p).filter(k=>M.p[k].s===t).forEach(k=>c.append(mk("div","",(k===M.h?"👑 ":"")+(k===id?"⭐ ":"")+String(M.p[k].n).slice(0,20))));
+    if(M.st==="lobby"&&M.p[id].s!==t&&cnt(M,t)<M.z)c.append(bt("انتقل إلى هذا الفريق",()=>join(mcode,t),"margin-top:6px;font-size:12px;min-height:30px"));tm.append(c)});m.append(tm);
+   const row=mk("div","display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap");
+   if(M.st==="lobby"&&M.h===id)row.append(bt("▶ ابدأ ونقل الجميع إلى الملعب",start,"min-height:42px"));
+   if(M.st==="lobby"&&M.h!==id)row.append(mk("div","opacity:.8;font-size:13px","⏳ بانتظار أن يبدأ المضيف…"));
+   if(M.st==="field"&&!s)row.append(bt("⚽ ادخل الملعب",()=>enterField(mcode,M),"min-height:42px"));
+   row.append(bt(s?"↩️ العودة إلى مكاني":"🚪 مغادرة المباراة",leave,"min-height:42px"));m.append(row);
+   m.append(mk("div","opacity:.7;font-size:12px;margin-top:10px;text-align:center","هذه المرحلة الأولى: تجهيز الملعب والغرف ونقل اللاعبين فقط — اللعب بالكرة يُضاف لاحقاً."));return}
+  sec("➕ إنشاء مباراة");const bx=mk("div","");bx.className="bx";
+  const c1=mk("div","");c1.className="chips";[[1,"1 ضد 1"],[2,"2 ضد 2"],[3,"3 ضد 3"],[5,"5 ضد 5"]].forEach(([v,t])=>{const b=bt(t,()=>{sz=v;render()});if(sz===v)b.className="on";c1.append(b)});
+  const c2=mk("div","");c2.className="chips";[3,5,10].forEach(v=>{const b=bt(v+" دقائق",()=>{dur=v;render()});if(dur===v)b.className="on";c2.append(b)});
+  bx.append(c1,c2,bt("➕ إنشاء المباراة",()=>create(sz,dur),"min-height:42px;margin-top:4px"));m.append(bx);
+  sec("🔑 الانضمام برمز");const b2=mk("div","");b2.className="bx";const inp=document.createElement("input");inp.maxLength=6;inp.placeholder="ABC123";inp.value=codeIn;inp.oninput=()=>{codeIn=inp.value};b2.append(inp,bt("انضم",()=>join(codeIn),"margin-top:6px;min-height:40px"));m.append(b2);
+  sec("🏟️ مباريات مفتوحة");const now=sv();let n=0;
+  Object.keys(LIST).sort((a,b)=>(LIST[b].t||0)-(LIST[a].t||0)).forEach(k=>{const x=LIST[k];if(!x||x.st!=="lobby"||now-(+x.t||0)>1800000)return;n++;const r=mk("div","");r.className="r";
+   r.append(mk("span","",k+" · "+String(x.n).slice(0,14)+" · "+x.z+"ض"+x.z+" · أ "+cnt(x,"a")+"/"+x.z+" ب "+cnt(x,"b")+"/"+x.z),bt("انضم",()=>join(k),"min-height:32px;padding:4px 12px"));m.append(r)});
+  if(!n)m.append(mk("div","opacity:.7;font-size:13px;text-align:center","لا توجد مباريات مفتوحة الآن."))}
+ /* ============ الاستماع والحلقة ============ */
+ let lid=null;
+ setInterval(()=>{try{if(!(started&&pos&&id&&db&&map))return;
+  if(!lon||lid!==id){lon=true;lid=id;db.ref("fb").orderByChild("t").limitToLast(25).on("value",s=>{LIST=s.val()||{};if(open)render()},()=>{});const s=getS();if(s&&s.m)attach(s.m);hud()}
+  if(!mcode){for(const k in LIST){const x=LIST[k];if(x&&x.p&&x.p[id]){attach(k);break}}}
+  if(M&&M.st==="field"&&M.p&&M.p[id]&&!getS())enterField(mcode,M);
+  const s=getS();if(s&&M&&(!M.p||!M.p[id]))back("خرجت من المباراة · عدت إلى مكانك");
+  const b=$$("zfbe");b.hidden=!(inStad()&&!s&&!driving()&&!G(()=>ZG.hs||ZG.dead));
+  clampTick()}catch(e){}},1000);
+ const eb=bt("⚽ دخول كرة القدم",()=>openEntry());eb.id="zfbe";eb.hidden=true;document.body.append(eb);
+ const br=$$("bar");if(br)br.append(bt("⚽ كرة القدم",()=>{if(!started){toast("ادخل المدينة أولاً");return}if(getS()||inStad())openEntry();else toast("⚽ الملعب البلدي على بُعد "+Math.round(distS())+" م")}));
+ /* ============ معايرة الملعب (للمطوّر فقط: ?fbcal=1) ============ */
+ if(CALMODE){const p=mk("div","");p.id="zfbc";document.body.append(p);const pre=mk("pre","");
+  const redo=()=>{sv_("zfb_cal",CAL);lastZ=-1;vis();putEntrance();pre.textContent="const FIXED="+JSON.stringify({dLat:+CAL.dLat.toFixed(7),dLng:+CAL.dLng.toFixed(7),ang:CAL.ang,len:CAL.len,wid:CAL.wid})+";"};
+  const mv=(dx,dy)=>{CAL.dLng+=dx/kx();CAL.dLat+=dy/MLAT;redo()};
+  [["◀",()=>mv(-1,0)],["▶",()=>mv(1,0)],["▲",()=>mv(0,1)],["▼",()=>mv(0,-1)],["⟲",()=>{CAL.ang-=1;redo()}],["⟳",()=>{CAL.ang+=1;redo()}],["طول+",()=>{CAL.len+=1;redo()}],["طول−",()=>{CAL.len-=1;redo()}],["عرض+",()=>{CAL.wid+=1;redo()}],["عرض−",()=>{CAL.wid-=1;redo()}]].forEach(([t,f])=>p.append(bt(t,f)));
+  p.append(mk("div","","المعايرة: حرّك/دوّر حتى تنطبق الخطوط على الملعب الحقيقي ثم انسخ السطر التالي إلى FIXED:"),pre);redo()}
+ const boot=setInterval(()=>{try{if(window.map||typeof map!=="undefined"&&map&&map.getZoom){clearInterval(boot);map.on("zoomend",vis);vis();putEntrance()}}catch(e){}},500);
+ window.ZFB={P,inv,cal:()=>CAL,inField:()=>!!getS(),match:()=>M,inStadium:inStad};
+}catch(e){console.error(e)}})();
+</script>
+
 </body>
 </html>
