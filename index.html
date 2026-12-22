@@ -6382,7 +6382,7 @@ function ZCarDriver(cfg){
   const x=(team==="a"?-1:1)*l/2,y=((i+1)/(n+1)-.5)*CAL.wid*.8,pp=P(x,y);
   sv_(stKey(),{m:code,lat:pos.lat,lng:pos.lng,t:Date.now(),team});
   try{teleport(L.latLng(pp[0],pp[1]));map.setView(pos,19,{animate:false})}catch(e){}
-  toast("⚽ دخلت الملعب · فريق "+(team==="a"?"أ":"ب")+" — مرحلة التجهيز (بدون كرة)");hud();render()}
+  toast("⚽ دخلت الملعب · فريق "+(team==="a"?"أ":"ب")+"");hud();render()}
  function back(why){const s=getS();try{localStorage.removeItem(stKey())}catch(e){}
   if(s&&isFinite(s.lat))try{teleport(L.latLng(s.lat,s.lng))}catch(e){}
   hud();toast(why||"↩️ عدت إلى مكانك السابق");render()}
@@ -6408,7 +6408,7 @@ function ZCarDriver(cfg){
    if(M.st==="lobby"&&M.h!==id)row.append(mk("div","opacity:.8;font-size:13px","⏳ بانتظار أن يبدأ المضيف…"));
    if(M.st==="field"&&!s)row.append(bt("⚽ ادخل الملعب",()=>enterField(mcode,M),"min-height:42px"));
    row.append(bt(s?"↩️ العودة إلى مكاني":"🚪 مغادرة المباراة",leave,"min-height:42px"));m.append(row);
-   m.append(mk("div","opacity:.7;font-size:12px;margin-top:10px;text-align:center","هذه المرحلة الأولى: تجهيز الملعب والغرف ونقل اللاعبين فقط — اللعب بالكرة يُضاف لاحقاً."));return}
+   m.append(mk("div","opacity:.7;font-size:12px;margin-top:10px;text-align:center","يبدأ اللعب عند دخول الملعب. على المضيف إبقاء اللعبة مفتوحة طوال المباراة."));return}
   sec("➕ إنشاء مباراة");const bx=mk("div","");bx.className="bx";
   const c1=mk("div","");c1.className="chips";[[1,"1 ضد 1"],[2,"2 ضد 2"],[3,"3 ضد 3"],[5,"5 ضد 5"]].forEach(([v,t])=>{const b=bt(t,()=>{sz=v;render()});if(sz===v)b.className="on";c1.append(b)});
   const c2=mk("div","");c2.className="chips";[3,5,10].forEach(v=>{const b=bt(v+" دقائق",()=>{dur=v;render()});if(dur===v)b.className="on";c2.append(b)});
@@ -6436,8 +6436,111 @@ function ZCarDriver(cfg){
   [["◀",()=>mv(-1,0)],["▶",()=>mv(1,0)],["▲",()=>mv(0,1)],["▼",()=>mv(0,-1)],["⟲",()=>{CAL.ang-=1;redo()}],["⟳",()=>{CAL.ang+=1;redo()}],["طول+",()=>{CAL.len+=1;redo()}],["طول−",()=>{CAL.len-=1;redo()}],["عرض+",()=>{CAL.wid+=1;redo()}],["عرض−",()=>{CAL.wid-=1;redo()}]].forEach(([t,f])=>p.append(bt(t,f)));
   p.append(mk("div","","المعايرة: حرّك/دوّر حتى تنطبق الخطوط على الملعب الحقيقي ثم انسخ السطر التالي إلى FIXED:"),pre);redo()}
  const boot=setInterval(()=>{try{if(window.map||typeof map!=="undefined"&&map&&map.getZoom){clearInterval(boot);map.on("zoomend",vis);vis();putEntrance()}}catch(e){}},500);
- window.ZFB={P,inv,cal:()=>CAL,inField:()=>!!getS(),match:()=>M,inStadium:inStad};
+ window.ZFB={ctx:()=>({db,id,code:mcode,M,in:!!getS(),leave}),P,inv,cal:()=>CAL,inField:()=>!!getS(),match:()=>M,inStadium:inStad};
 }catch(e){console.error(e)}})();
+</script>
+
+<script>
+(()=>{"use strict";
+/* ===== طريقة اللعب: فيزياء (يحسبها المضيف) + عرض ثلاثي الأبعاد + أزرار الهاتف ===== */
+const L=77,W=50,HL=L/2,HW=W/2,GW=3.66,GH=2.44,R=.11,PR=.4,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const P0=(team,i,n)=>({x:(team==="a"?-1:1)*HL/4,y:((i+1)/(n+1)-.5)*W*.6,fx:team==="a"?1:-1,fy:0,team,cd:0,tk:0,dr:0,nk:0,seen:null});
+function newGame(roster,secs){const g={b:{x:0,y:0,z:R,vx:0,vy:0,vz:0},p:{},sc:[0,0],tl:secs,own:null,wait:0};const n={a:0,b:0},i={a:0,b:0};
+ Object.values(roster).forEach(t=>n[t]++);Object.keys(roster).sort().forEach(k=>g.p[k]=P0(roster[k],i[roster[k]]++,n[roster[k]]));return g}
+function kick(g,k,vx,vy,vz){const p=g.p[k],b=g.b;b.vx=vx;b.vy=vy;b.vz=vz;g.own=null;p.nk=.35}
+const near=(g,p,r)=>Math.hypot(g.b.x-p.x,g.b.y-p.y)<r&&g.b.z<1;
+function act(g,k,inp){const p=g.p[k],s=p.seen;p.seen={pn:inp.pn|0,sn:inp.sn|0,tn:inp.tn|0,dn:inp.dn|0};if(!s)return;const b=g.b,dir=p.team==="a"?1:-1,has=g.own===k||near(g,p,1.3);
+ if(p.seen.pn!==s.pn&&has){let best=null,bs=.3;for(const j in g.p){const q=g.p[j];if(j===k||q.team!==p.team)continue;const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,c=(dx*p.fx+dy*p.fy)/d;if(c>bs){bs=c;best={dx:dx/d,dy:dy/d,d}}}
+  const v=best?cl(best.d*.9+5,8,22):13;kick(g,k,(best?best.dx:p.fx)*v,(best?best.dy:p.fy)*v,.6)}
+ if(p.seen.sn!==s.sn&&has){const pw=cl(+inp.pw||0,0,1);let dx=p.fx,dy=p.fy;if(dx*dir>.5){const tx=dir*HL-p.x,ty=cl(p.y+dy/Math.abs(dx)*Math.abs(tx),-GW*.8,GW*.8)-p.y,d=Math.hypot(tx,ty)||1;dx=tx/d;dy=ty/d}
+  const v=11+19*pw;kick(g,k,dx*v,dy*v,.8+6*pw*pw)}
+ if(p.seen.tn!==s.tn&&p.cd<=0&&g.own!==k){p.tk=.35;p.cd=1.1}
+ if(p.seen.dn!==s.dn&&p.cd<=0&&g.own===k){p.dr=.6;p.cd=1.1}}
+function step(g,inputs,dt){const b=g.b;if(g.tl<=0)return;
+ if(g.wait>0){g.wait-=dt;if(g.wait<=0){Object.assign(b,{x:0,y:0,z:R,vx:0,vy:0,vz:0});g.own=null;const fresh=newGame(Object.fromEntries(Object.keys(g.p).map(k=>[k,g.p[k].team])),0).p;for(const k in g.p)Object.assign(g.p[k],{x:fresh[k].x,y:fresh[k].y,fx:fresh[k].fx,fy:0})}return}
+ g.tl=Math.max(0,g.tl-dt);
+ for(const k in g.p){const p=g.p[k],i=inputs[k]||{};act(g,k,i);p.cd-=dt;p.tk-=dt;p.dr-=dt;p.nk-=dt;
+  let ix=+i.x||0,iy=+i.y||0;const m=Math.hypot(ix,iy);if(m>1){ix/=m;iy/=m}if(m>.15){const n=Math.hypot(ix,iy);p.fx=ix/n;p.fy=iy/n}
+  let sp=i.r?7.8:5;if(g.own===k)sp*=.9;if(p.dr>0)sp=10;
+  if(p.tk>0){ix=p.fx;iy=p.fy;sp=9.5}else if(p.dr>0){ix=p.fx;iy=p.fy}
+  p.x=cl(p.x+ix*sp*dt,-HL,HL);p.y=cl(p.y+iy*sp*dt,-HW,HW);
+  if(p.tk>0&&near(g,p,1.3)){const o=g.p[g.own];if(!o||o.dr<=0){if(o&&g.own!==k)o.nk=.8;kick(g,k,p.fx*9,p.fy*9,1);p.nk=.15;p.tk=0}}}
+ const ks=Object.keys(g.p);for(let a=0;a<ks.length;a++)for(let c=a+1;c<ks.length;c++){const p=g.p[ks[a]],q=g.p[ks[c]],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy);if(d<PR*2){const ux=d?dx/d:1,uy=d?dy/d:0,o=(PR*2-d)/2;p.x=cl(p.x-ux*o,-HL,HL);p.y=cl(p.y-uy*o,-HW,HW);q.x=cl(q.x+ux*o,-HL,HL);q.y=cl(q.y+uy*o,-HW,HW)}}
+ if(g.own){const p=g.p[g.own];if(!p||!near(g,p,1.8))g.own=null}
+ if(!g.own){let bd=.85;for(const k in g.p){const p=g.p[k],d=Math.hypot(b.x-p.x,b.y-p.y);if(p.nk<=0&&d<bd&&b.z<.7&&Math.hypot(b.vx,b.vy)<17){bd=d;g.own=k}}}
+ if(g.own){const p=g.p[g.own],tx=p.x+p.fx*.65,ty=p.y+p.fy*.65,e=Math.min(1,dt*14);b.vx=(tx-b.x)*e/dt;b.vy=(ty-b.y)*e/dt}
+ const N=4,h=dt/N;for(let n=0;n<N;n++){const ox=b.x;b.vz-=9.81*h;b.x+=b.vx*h;b.y+=b.vy*h;b.z+=b.vz*h;
+  if(b.z<R){b.z=R;b.vz=b.vz<-1?-b.vz*.6:0;const f=Math.exp(-(g.own?0:.55)*h);b.vx*=f;b.vy*=f}else{const f=Math.exp(-.12*h);b.vx*=f;b.vy*=f}
+  for(const k in g.p){const p=g.p[k];if(k===g.own||p.nk>0||b.z>1.8)continue;const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy),m=PR+R;if(d<m&&d>0){const ux=dx/d,uy=dy/d,v=b.vx*ux+b.vy*uy;b.x=p.x+ux*m;b.y=p.y+uy*m;if(v<0){b.vx-=1.5*v*ux;b.vy-=1.5*v*uy}}}
+  if(Math.abs(b.y)>HW-R){b.y=Math.sign(b.y)*(HW-R);b.vy*=-.7}
+  if(Math.abs(b.x)>HL-R){const post=Math.abs(Math.abs(b.y)-GW)<R+.06&&b.z<GH,bar=Math.abs(b.y)<GW&&Math.abs(b.z-GH)<R+.06;
+   if(Math.abs(b.y)<GW-R&&b.z<GH-R){if(Math.abs(b.x)>HL+R&&Math.abs(ox)<=HL+R){g.sc[b.x>0?0:1]++;g.wait=2.2;b.vx*=.15;b.vy*=.15;g.own=null;return}}
+   else if(Math.abs(ox)<=HL-R+.01||post||bar){b.x=Math.sign(b.x)*(HL-R);b.vx*=-.7;g.own=null}}}}
+if(typeof module!=="undefined"){module.exports={newGame,step,HL,HW,R,GW};return}
+
+/* ===== العرض ===== */
+const css=document.createElement("style");css.textContent=`#zp{position:fixed;inset:0;z-index:99999;background:#0b3d24;touch-action:none;user-select:none;-webkit-user-select:none;direction:rtl;font-family:inherit;color:#fff}#zp canvas{width:100%;height:100%;display:block}#zp button{position:absolute;border:2px solid #fff9;border-radius:50%;background:#0008;color:#fff;font:700 13px inherit;width:66px;height:66px;touch-action:none}#zp .h{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font-weight:800;text-shadow:0 1px 3px #000;pointer-events:none}#zp .x{top:calc(36px + env(safe-area-inset-top,0px));right:10px;width:auto;height:36px;border-radius:12px;padding:0 12px}#zj{position:absolute;left:18px;bottom:calc(34px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:#0005;border:2px solid #fff6;touch-action:none}#zj i{position:absolute;left:38px;top:38px;width:54px;height:54px;border-radius:50%;background:#fffc}`;document.head.append(css);
+let V=null;
+function open(c){const el=document.createElement("div");el.id="zp";el.innerHTML='<canvas></canvas><div class="h"></div><button class="x">↩️ العودة</button><div id="zj"><i></i></div>';document.body.append(el);
+ const v=V={el,c,cv:el.querySelector("canvas"),hud:el.querySelector(".h"),inp:{x:0,y:0,r:0,pn:0,sn:0,tn:0,dn:0,pw:0},jx:0,jy:0,charge:null,others:{},g:null,snap:null,got:0,cam:null,rot:[[0,1,1.6],[0,-1,1.6],[0,1,-1.6],[0,-1,-1.6],[1,1.6,0],[-1,1.6,0],[1,-1.6,0],[-1,-1.6,0],[1.6,0,1],[1.6,0,-1],[-1.6,0,1],[-1.6,0,-1]].map(a=>a.map(n=>n/1.887)),sent:"",tx:0,last:performance.now(),acc:0};
+ el.querySelector(".x").onclick=()=>c.leave();
+ const btn=(t,r,b,down,up)=>{const e=document.createElement("button");e.textContent=t;e.style.right=r+"px";e.style.bottom=`calc(${b}px + env(safe-area-inset-bottom,0px))`;el.append(e);
+  e.onpointerdown=ev=>{ev.preventDefault();e.setPointerCapture(ev.pointerId);down&&down()};e.onpointerup=e.onpointercancel=()=>up&&up();return e};
+ btn("تسديد",14,30,()=>v.charge=performance.now(),()=>{if(v.charge==null)return;v.inp.pw=cl((performance.now()-v.charge)/1000,0,1);v.inp.sn++;v.charge=null});
+ btn("تمرير",92,30,()=>v.inp.pn++);btn("جري",14,108,()=>v.inp.r=1,()=>v.inp.r=0);btn("تدخل",92,108,()=>v.inp.tn++);btn("مراوغة",53,186,()=>v.inp.dn++);
+ const j=el.querySelector("#zj"),kn=j.firstChild;let jid=null;
+ const mv=e=>{if(e.pointerId!==jid)return;const q=j.getBoundingClientRect();let x=(e.clientX-q.left-q.width/2)/48,y=(e.clientY-q.top-q.height/2)/48;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}v.jx=x;v.jy=-y;kn.style.transform=`translate(${x*38}px,${y*38}px)`};
+ const end=e=>{if(e.pointerId!==jid)return;jid=null;v.jx=v.jy=0;kn.style.transform=""};
+ j.onpointerdown=e=>{jid=e.pointerId;j.setPointerCapture(jid);mv(e)};j.onpointermove=mv;j.onpointerup=j.onpointercancel=end;
+ const host=c.M.h===c.id,roster={};for(const k in c.M.p)roster[k]=c.M.p[k].s;v.host=host;v.team=roster[c.id];
+ v.g=newGame(roster,(c.M.d||5)*60);
+ try{const ref=c.db.ref("fbg/"+c.code);v.ref=ref;
+  if(host){ref.child("in").on("value",s=>{const all=s.val()||{},now=Date.now();for(const k in all){const o=v.others[k];if(!o||o.d.t!==all[k].t)v.others[k]={d:all[k],at:now}}},()=>{v.err=1})}
+  else ref.child("s").on("value",s=>{const d=s.val();if(d){v.snap=JSON.parse(d);v.got=Date.now()}},()=>{v.err=1})}catch(e){v.err=1}
+ v.raf=requestAnimationFrame(frame)}
+function close(){const v=V;if(!v)return;V=null;cancelAnimationFrame(v.raf);try{v.ref.child("in").off();v.ref.child("s").off();v.ref.child("in/"+v.c.id).remove().catch(()=>{});if(v.host)v.ref.child("s").remove().catch(()=>{})}catch(e){}v.el.remove()}
+function frame(now){const v=V;if(!v)return;const dt=Math.min(.1,(now-v.last)/1000);v.last=now;const s=v.team==="a"?1:-1,i=v.inp;i.x=+(s*v.jy).toFixed(2);i.y=+(-s*v.jx).toFixed(2);
+ const g=v.g,me=v.c.id,wr=(p,d)=>{try{v.ref.child(p).set(d).catch(()=>{v.err=1})}catch(e){v.err=1}};
+ if(v.host){const all={[me]:i},t=Date.now();for(const k in v.others)if(k!==me)all[k]=t-v.others[k].at<2000?v.others[k].d:Object.assign({},v.others[k].d,{x:0,y:0,r:0});
+  v.acc+=dt;while(v.acc>=1/60){step(g,all,1/60);v.acc-=1/60}
+  if(now-v.tx>90){v.tx=now;wr("s",JSON.stringify(g,(k,x)=>k==="seen"?undefined:typeof x==="number"?Math.round(x*100)/100:x))}}
+ else{const key=JSON.stringify(i);if((key!==v.sent&&now-v.tx>70)||now-v.tx>800){v.tx=now;v.sent=key;wr("in/"+me,Object.assign({t:Date.now()},i))}
+  const n=v.snap;if(n){const e=Math.min(1,dt*14);for(const k of["x","y","z"])g.b[k]+=(n.b[k]-g.b[k])*e;g.b.vx=n.b.vx;g.b.vy=n.b.vy;for(const k in n.p){const q=g.p[k]||(g.p[k]=n.p[k]),t=n.p[k];q.x+=(t.x-q.x)*e;q.y+=(t.y-q.y)*e;q.fx=t.fx;q.fy=t.fy;q.tk=t.tk}g.sc=n.sc;g.tl=n.tl;g.own=n.own;g.wait=n.wait}}
+ draw(v,dt);v.raf=requestAnimationFrame(frame)}
+function draw(v,dt){const cv=v.cv,d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==w*d||cv.height!==h*d){cv.width=w*d;cv.height=h*d}
+ const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);const g=v.g,b=g.b,me=g.p[v.c.id],s=v.team==="a"?1:-1;if(!me)return;
+ const tx=me.x+s*cl((b.x-me.x)*s,-4,12)*.4-s*13,ty=me.y+cl(b.y-me.y,-10,10)*.45,cam=v.cam||(v.cam={x:tx,y:ty}),e=Math.min(1,dt*5);cam.x+=(tx-cam.x)*e;cam.y+=(ty-cam.y)*e;
+ const CH=9,a=.5,ca=Math.cos(a),sa=Math.sin(a),f=Math.min(w*1.5,h*.95);
+ const pr=(x,y,z)=>{const D=s*(x-cam.x),lat=-s*(y-cam.y),up=z-CH,z2=D*ca-up*sa;return z2<1?null:[w/2+f*lat/z2,h*.44-f*(D*sa+up*ca)/z2,f/z2]};
+ const line=(pts,col,lw)=>{c.strokeStyle=col;c.lineWidth=lw;c.beginPath();let on=false;for(let i=1;i<pts.length;i++){const A=pts[i-1],B=pts[i];for(let k=0;k<=24;k++){const t=k/24,q=pr(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t);if(!q){on=false;continue}on?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);on=true}on=false}c.stroke()};
+ c.fillStyle="#123";c.fillRect(0,0,w,h);
+ const poly=(x0,x1,col)=>{const near=cam.x+s*1;let a0=s>0?Math.max(x0,near):Math.min(x0,near),a1=s>0?Math.max(x1,near):Math.min(x1,near);if(a0===a1)return;const q=[[a0,-HW-4],[a1,-HW-4],[a1,HW+4],[a0,HW+4]].map(p=>pr(p[0],p[1],0));if(q.some(p=>!p))return;c.fillStyle=col;c.beginPath();q.forEach(p=>c.lineTo(p[0],p[1]));c.fill()};
+ for(let i=-1;i<15;i++)poly(-HL+i*L/14,-HL+(i+1)*L/14,i%2?"#2f8f3f":"#2a8039");
+ const F=(x,y)=>[x,y,0],box=(x0,x1,y)=>[F(x0,-y),F(x1,-y),F(x1,y),F(x0,y)];
+ line([F(-HL,-HW),F(HL,-HW),F(HL,HW),F(-HL,HW),F(-HL,-HW)],"#fff",2);line([F(0,-HW),F(0,HW)],"#fff",2);
+ line(Array.from({length:25},(_,i)=>F(9.15*Math.cos(i*Math.PI/12),9.15*Math.sin(i*Math.PI/12))),"#fff",2);
+ for(const k of[-1,1]){line(box(k*HL,k*(HL-16.5),20.16),"#fff",2);line(box(k*HL,k*(HL-5.5),9.16),"#fff",2);const x=k*HL,X=k*(HL+2);
+  for(let y=-GW;y<=GW+.01;y+=GW/4)line([[x,y,GH],[X,y,GH*.7],[X,y,0]],"#fff5",1);
+  line([[x,-GW,0],[x,-GW,GH],[x,GW,GH],[x,GW,0]],"#fff",4)}
+ const things=Object.keys(g.p).map(k=>({k,p:g.p[k],d:s*(g.p[k].x-cam.x)}));things.push({ball:1,d:g.own?-99:s*(b.x-cam.x)});things.sort((x,y)=>y.d-x.d);
+ const oval=(q,rx,ry,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(q[0],q[1],rx,ry,0,0,7);c.fill()};
+ for(const o of things){if(o.ball){const sh=pr(b.x,b.y,0),q=pr(b.x,b.y,b.z);if(!q)continue;const r=Math.max(4,q[2]*R*1.5);oval(sh,r,r*.45,"#0007");oval(q,r,r,"#fff");
+    const sp=Math.hypot(b.vx,b.vy);if(sp>.05){const ax=-b.vy/sp,ay=b.vx/sp,th=sp*dt/R*.35,C=Math.cos(th),S=Math.sin(th);v.rot=v.rot.map(([x,y,z])=>{const dt_=(ax*x+ay*y)*(1-C);return[x*C+ay*z*S+ax*dt_,y*C-ax*z*S+ay*dt_,z*C+(ax*y-ay*x)*S]})}
+    for(const [x,y,z] of v.rot){const depth=s*x*ca-z*sa;if(depth<0)oval([q[0]-s*y*r*.85,q[1]-(s*x*sa+z*ca)*r*.85],r*.22*(.4-depth*.6),r*.22*(.4-depth*.6),"#111")}continue}
+  const p=o.p,q=pr(p.x,p.y,0);if(!q)continue;const u=q[2],col=p.team==="a"?"#e8342f":"#2463e0",mine=o.k===v.c.id;
+  oval(q,u*.45,u*.18,"#0006");if(mine){c.strokeStyle="#ffe14d";c.lineWidth=3;c.beginPath();c.ellipse(q[0],q[1],u*.6,u*.26,0,0,7);c.stroke()}
+  const at=(dx,dy,z)=>pr(p.x+dx,p.y+dy,z),bone=(A,B,c2,t)=>{if(!A||!B)return;c.strokeStyle=c2;c.lineWidth=u*t;c.lineCap="round";c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.stroke()};
+  const moved=Math.hypot(p.x-(p.lx??p.x),p.y-(p.ly??p.y));p.lx=p.x;p.ly=p.y;p.ph=(p.ph||0)+moved*3;const sw=moved>.01?Math.sin(p.ph)*.35:0,sx=-p.fy*.14,sy=p.fx*.14;
+  if(p.tk>0){bone(at(0,0,.35),at(p.fx,p.fy,.1),"#eee",.2);bone(at(0,0,.35),at(-p.fx*.3,-p.fy*.3,1),col,.42)}
+  else{for(const k of[1,-1])bone(at(sx*k+p.fx*sw*k,sy*k+p.fy*sw*k,.05),at(sx*k,sy*k,.85),"#eee",.17);bone(at(0,0,.95),at(0,0,1.4),col,.45)}
+  const hd=at(p.tk>0?-p.fx*.45:0,p.tk>0?-p.fy*.45:0,p.tk>0?1.25:1.72);if(hd)oval(hd,u*.17,u*.17,"#d9a47a");
+  if(hd){c.fillStyle="#fff";c.font="700 11px sans-serif";c.textAlign="center";c.fillText(mine?"أنت":String((v.c.M.p[o.k]||{}).n||"").slice(0,12),hd[0],hd[1]-u*.3)}}
+ if(v.charge!=null){const p=cl((performance.now()-v.charge)/1000,0,1);c.fillStyle="#0009";c.fillRect(w-190,h-240,14,-110);c.fillStyle=p>.75?"#ff4136":"#ffd23f";c.fillRect(w-190,h-240,14,-110*p)}
+ const t=Math.ceil(g.tl);v.hud.textContent=`أحمر ${g.sc[0]} - ${g.sc[1]} أزرق ⏱ ${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`+(g.tl<=0?" · انتهت المباراة":g.wait>0?" · ⚽ هدف!":v.err?" · ⚠️ أضف قواعد fbg":!v.host&&Date.now()-v.got>3000?" · بانتظار المضيف…":"")}
+setInterval(()=>{try{const Z=window.ZFB;if(!Z)return;const c=Z.ctx();const want=c&&c.in&&c.M&&c.M.st==="field"&&c.M.p&&c.M.p[c.id];
+ if(want&&!V)open(c);else if(!want&&V)close()}catch(e){console.error(e)}},300);
+window.ZFBPLAY={state:()=>V&&V.g,view:()=>V};
+})();
 </script>
 
 </body>
