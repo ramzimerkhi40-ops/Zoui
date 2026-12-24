@@ -7186,7 +7186,11 @@ function say(m){const now=performance.now();if(busy&&now<busy.until&&m.pr<=busy.
  (rec?Promise.resolve(rec.buf):load(m)).then(buf=>{if(busy!==b)return;if(!buf||performance.now()-now>(m.pr>=5?2500:1200)||soundOff())return release(b);
   try{const n=ac.createBufferSource();n.buffer=buf;amp.gain.value=vol;n.connect(amp);b.src=n;n.onended=()=>release(b);arm(buf.duration*1000+100);duck(true);n.start()}catch(e){release(b)}});return true}
 const speakAll=list=>{list.sort((a,b)=>b.pr-a.pr);if(list[0])say(list[0])};
-window.ZCOM={cfg,source,status:()=>({pack:"🎙️ المعلق: تسجيلات صوتية",service:"🎙️ المعلق: صوت عصبي من الخادم",device:"🎙️ المعلق: صوت الجهاز (ليس احترافياً)",none:"🎙️ لا يوجد صوت معلق مُعدّ: يظهر النص فقط"})[source()],line:()=>el&&el.textContent,
+window.ZCOM={cfg,source,async check(){if(location.protocol!=="https:"&&location.protocol!=="http:")return"اللعبة مفتوحة كملف من الهاتف، فلا تُقرأ التسجيلات. ارفعها إلى موقع https.";
+  asked=false;for(const k in have)delete have[k];await preload();const all=Object.values(have).flat();
+  if(!all.length)return"لم أجد أي تسجيل صالح. بحثت عن مثل: "+new URL(PACK+"goal1.m4a",location.href).href;
+  try{await ac.resume();const n=ac.createBufferSource();n.buffer=all[0].buf;n.connect(ac.destination);n.start()}catch(e){return"وجدت التسجيلات لكن تعذّر تشغيلها"}
+  return"وجدت "+all.length+" تسجيلاً وأشغّل أحدها الآن. إن لم تسمعه فارفع صوت الوسائط في الهاتف."},status:()=>({pack:"🎙️ المعلق: تسجيلات صوتية",service:"🎙️ المعلق: صوت عصبي من الخادم",device:"🎙️ المعلق: صوت الجهاز (ليس احترافياً)",none:"🎙️ لا يوجد صوت معلق مُعدّ: يظهر النص فقط"})[source()],line:()=>el&&el.textContent,
  set(k,v){cfg[k]=v;save();if(soundOff())stopVoice();if(k==="sub"&&!v&&el)el.hidden=true},
  attach(root){S=null;preload().then(warm);muted=false;el=document.createElement("div");el.id="zcap";el.hidden=true;el.style.cssText="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(302px + env(safe-area-inset-bottom,0px));width:max-content;max-width:78vw;text-align:center;background:#07101ac9;border-radius:10px;padding:4px 10px;font:700 12px Tahoma,Arial,sans-serif;pointer-events:none;z-index:2;direction:rtl";root.append(el)},
  detach(){stopVoice();clearTimeout(hideT);el=null;S=null},
@@ -7847,7 +7851,7 @@ function setPanel(v){const p=v.set;p.textContent="";const lab=t=>p.append(el_("l
  if(window.ZCOM){sel("🎙️ المعلق (جهازك فقط)","com",[["1","يعمل"],["0","متوقف"]],ZCOM.cfg.on?"1":"0",x=>ZCOM.set("on",x==="1"));
   lab("🎙️ صوت المعلق");const r=document.createElement("input");r.type="range";r.min=0;r.max=100;r.value=ZCOM.cfg.vol;r.dataset.s="comvol";r.oninput=()=>ZCOM.set("vol",+r.value);p.append(r);
   sel("💬 نص التعليق على الشاشة","comsub",[["1","ظاهر"],["0","مخفي"]],ZCOM.cfg.sub?"1":"0",x=>ZCOM.set("sub",x==="1"));
-  lab(ZCOM.status());if(ZCOM.source()==="none"||ZCOM.source()==="device")sel("صوت الجهاز الاحتياطي (جودة أقل)","comdev",[["0","متوقف"],["1","يعمل"]],ZCOM.cfg.dev?"1":"0",x=>ZCOM.set("dev",x==="1"))}
+  lab(ZCOM.status());{const t=document.createElement("button"),o=document.createElement("div");t.type="button";t.textContent="🔊 فحص صوت المعلق";t.style.cssText="position:static;width:auto;height:40px;border-radius:10px;padding:0 12px";o.style.cssText="word-break:break-all;margin:6px 0";t.onclick=async()=>{o.textContent="جارٍ الفحص…";o.textContent=await ZCOM.check()};p.append(t,o)}if(ZCOM.source()==="none"||ZCOM.source()==="device")sel("صوت الجهاز الاحتياطي (جودة أقل)","comdev",[["0","متوقف"],["1","يعمل"]],ZCOM.cfg.dev?"1":"0",x=>ZCOM.set("dev",x==="1"))}
  sel("👥 الجمهور (جهازك فقط)","crowd",[["full","كامل"],["low","خفيف"],["off","معطّل"]],PF.crowd||"full",x=>{PF.crowd=x;savePF()});
   sel("✨ جودة الرسوميات (جهازك فقط)","q",[["auto","تلقائية"],["high","عالية"],["low","خفيفة"]],PF.q,x=>{PF.q=x;savePF()});
  if(v.host){const g=()=>v.g;sel("🌗 التوقيت (للجميع)","n",[["0","نهار"],["1","ليل بالكشافات"]],String(g().env.n),x=>{g().env={n:+x,f:g().env.f}});
