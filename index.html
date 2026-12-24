@@ -7102,9 +7102,11 @@ const T={
  win:["صافرة النهاية! فوز الفريق {t}، {s}","انتهت المباراة، {t} يحسمها، {s}","ينتهي اللقاء بانتصار {t}، {s}"],
  draw:["صافرة النهاية والتعادل سيد الموقف، {s}","انتهى اللقاء متعادلاً، {s}"],
  forfeit:["انتهت المباراة بانسحاب الخصم"],
+ head:["رأسية من {p}!","{p} يرتقي ويلعبها برأسه","كرة هوائية، و{p} لها!"],
+ fall:["سقوط قوي بعد الالتحام","التحام عنيف، ولاعب على الأرض"],
  champ:["التتويج! {p} بطل {t}، مبروك الكأس!","يا لها من لحظة! {p} يرفع لقب {t}","{p} على منصة التتويج، بطل {t}!"]};
 /* الأولوية: 5 هدف ونهاية · 4 جزاء وطرد · 3 تصدٍّ وفرصة · 2 تسديد · 1 وصف */
-const PR={start:4,near:1,oneone:3,power:2,shot:2,cross:2,passes:1,skill:1,save:3,post:3,bar:3,miss:3,goal:5,goalA:5,own:5,pen:4,penRun:3,fk:2,offside:2,yellow:3,red:4,extra:4,shootout:4,soIn:4,soOut:4,win:5,draw:5,forfeit:5,champ:5};
+const PR={start:4,near:1,oneone:3,power:2,shot:2,cross:2,passes:1,skill:1,save:3,post:3,bar:3,miss:3,goal:5,goalA:5,own:5,pen:4,penRun:3,fk:2,offside:2,yellow:3,red:4,extra:4,shootout:4,soIn:4,soOut:4,win:5,draw:5,forfeit:5,champ:5,head:2,fall:2};
 const TN={a:"الأحمر",b:"الأزرق"};
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
 /* اختيار متزامن بين الأجهزة، ولا تعود الجملة قبل استنفاد بقية جمل فئتها */
@@ -7134,6 +7136,8 @@ function onTick(S,g,t){const out=[],say=(c,v)=>out.push({cat:c,pr:PR[c],text:lin
    if(g.ff)say("forfeit");else say(w?"win":"draw",{t:TN[w],s:score(g)})}return out}
  if(g.cd>0||g.fk||g.wait>0||g.so)return out;
  /* وصف اللعب المفتوح: نادر وبفواصل، حتى لا يثرثر المعلق */
+ const h=Object.keys(g.p).find(j=>g.p[j].a==="J"&&Math.hypot(g.b.x-g.p[j].x,g.b.y-g.p[j].y)<1.6);if(h&&cool("head",8))say("head",{p:nameOf(g,h)});
+ if(Object.values(g.p).some(q=>q.a==="F")&&cool("fall",25))say("fall");
  const k=g.own,p=k&&g.p[k];if(!p)return out;const d=p.team==="a"?1:-1,gk=p.ai||p.gk;
  if(k!==S.own){S.chain=p.team===S.team?S.chain+1:0;S.own=k;S.team=p.team;if(S.chain>=4&&cool("passes",18)){say("passes",{t:TN[p.team]});S.chain=0}}
  if(!gk){const dist=Math.hypot(38.5*d-p.x,p.y);
@@ -7146,25 +7150,40 @@ if(typeof module!=="undefined"){module.exports={T,PR,fresh,onEvent,onTick,line};
 /* ---------- الصوت والشاشة ---------- */
 const cfg={on:true,vol:90,sub:true};try{Object.assign(cfg,JSON.parse(localStorage.getItem("zfb_com"))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem("zfb_com",JSON.stringify(cfg))}catch(e){}};
-const TTS=window.speechSynthesis;let voice=null,unlocked=false,busy=null,S=null,lastNow=0,el=null,hideT=0,muted=false;
-const pick=()=>{try{voice=TTS.getVoices().find(v=>/^ar/i.test(v.lang))||null}catch(e){}};
-if(TTS){pick();try{TTS.addEventListener("voiceschanged",pick)}catch(e){}
- /* متصفحات الهاتف لا تنطق قبل أول لمسة */
- addEventListener("pointerdown",()=>{if(unlocked)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;TTS.speak(u)}catch(e){}},{capture:true,passive:true})}
+/* ⚙️ ضع هنا رابط خادم الصوت (commentator-worker.js)، أو مجلد تسجيلات فيه manifest.json: {"نص الجملة":"ملف.mp3"} */
+const SERVICE=window.ZCOM_TTS_URL||""/* ← رابط الخادم بين علامتي التنصيص */,PACK=window.ZCOM_PACK_URL||"";
+const TTS=window.speechSynthesis;let voice=null,ac=null,amp=null,busy=null,S=null,lastNow=0,el=null,hideT=0,muted=false,fails=0,offUntil=0,pack=null,warmed=false;
+const clips=new Map(),pick=()=>{try{voice=TTS.getVoices().find(v=>/^ar/i.test(v.lang))||null}catch(e){}};
+if(TTS){pick();try{TTS.addEventListener("voiceschanged",pick)}catch(e){}}
+if(PACK)fetch(PACK+"manifest.json").then(r=>r.ok?r.json():null).then(j=>pack=j).catch(()=>{});
+/* الهاتف لا يشغّل الصوت قبل أول لمسة */
+const wake=()=>{try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();amp=ac.createGain();amp.connect(ac.destination)}if(ac.state!=="running")ac.resume()}catch(e){}};
+addEventListener("pointerdown",wake,{capture:true,passive:true});
 const soundOff=()=>muted||!cfg.on||cfg.vol<=0||(typeof opt!=="undefined"&&!opt.sound)||(window.ZAUD&&ZAUD.vol.master<=0);
+const source=()=>pack?"pack":SERVICE&&performance.now()>offUntil?"service":cfg.dev&&TTS&&voice?"device":"none";
 const duck=on=>{try{window.ZAUD&&ZAUD.duck&&ZAUD.duck(on?.45:1)}catch(e){}};
-function stopVoice(){if(busy){clearTimeout(busy.to);busy=null;try{TTS&&TTS.cancel()}catch(e){}duck(false)}}
+function load(m){let c=clips.get(m.text);if(c)return c;const file=pack&&pack[m.text],url=file?PACK+file:null;if(!url&&!(SERVICE&&performance.now()>offUntil))return Promise.resolve(null);
+ const stopAt=new AbortController(),to=setTimeout(()=>stopAt.abort(),4000);
+ c=fetch(url||SERVICE,url?{signal:stopAt.signal}:{method:"POST",signal:stopAt.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({text:m.text,level:m.pr})})
+  .then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{wake();return ac.decodeAudioData(b)}).then(b=>{fails=0;return b})
+  .catch(()=>{clips.delete(m.text);if(++fails>=3){offUntil=performance.now()+60000;fails=0}return null}).finally(()=>clearTimeout(to));
+ clips.set(m.text,c);if(clips.size>80)clips.delete(clips.keys().next().value);return c}
+/* تحميل مسبق للجمل الثابتة (بلا أسماء) حتى تُقال دون انتظار */
+async function warm(){if(warmed||!(SERVICE||pack))return;warmed=true;for(const c of["post","bar","miss","soIn","soOut","offside","yellow","red","fall","extra","shootout"])for(const t of T[c]){if(performance.now()<offUntil)return;await load({text:t,pr:PR[c]})}}
+function release(b){if(busy!==b)return;clearTimeout(b.to);busy=null;duck(false)}
+function stopVoice(){const b=busy;if(!b)return;try{b.src&&b.src.stop();b.dev&&TTS.cancel()}catch(e){}release(b)}
 function caption(text){if(!el)return;if(!cfg.sub){el.hidden=true;return}el.textContent="🎙️ "+text;el.hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>{if(el)el.hidden=true},3200)}
-/* لا طابور: الجملة إما تُقال الآن أو تُترك، فلا يتأخر التعليق عن اللعب */
+/* لا طابور: الجملة إما تُقال الآن أو تُترك؛ والصوت المتأخر يُهمل */
 function say(m){const now=performance.now();if(busy&&now<busy.until&&m.pr<=busy.pr&&!(m.pr>=5&&busy.cat!==m.cat))return false;
- caption(m.text);if(soundOff()||!TTS){stopVoice();return true}
- stopVoice();try{const u=new SpeechSynthesisUtterance(m.text);u.lang=voice?voice.lang:"ar-SA";if(voice)u.voice=voice;u.volume=Math.min(1,cfg.vol/100*((window.ZAUD?ZAUD.vol.master:100)/100));u.rate=m.pr>=4?1.15:1.05;u.pitch=m.pr>=5?1.2:1;
-  const b=busy={pr:m.pr,cat:m.cat,until:now+Math.min(6000,700+m.text.length*85)};const end=()=>{if(busy===b){clearTimeout(b.to);busy=null;duck(false)}};u.onend=u.onerror=end;b.to=setTimeout(end,b.until-now);duck(true);TTS.speak(u)}catch(e){busy=null;duck(false)}
- return true}
+ caption(m.text);stopVoice();if(soundOff())return true;const src=source();if(src==="none")return true;
+ const b=busy={pr:m.pr,cat:m.cat,until:now+2600},vol=Math.min(1,cfg.vol/100*((window.ZAUD?ZAUD.vol.master:100)/100)),arm=ms=>{clearTimeout(b.to);b.until=performance.now()+ms;b.to=setTimeout(()=>release(b),ms)};arm(2600);
+ if(src==="device"){try{const u=new SpeechSynthesisUtterance(m.text);u.lang=voice.lang;u.voice=voice;u.volume=vol;u.rate=m.pr>=4?1.15:1.05;u.pitch=m.pr>=5?1.2:1;b.dev=1;u.onend=u.onerror=()=>release(b);arm(Math.min(6000,700+m.text.length*85));duck(true);TTS.speak(u)}catch(e){release(b)}return true}
+ load(m).then(buf=>{if(busy!==b)return;if(!buf||performance.now()-now>(m.pr>=5?2500:1200)||soundOff())return release(b);
+  try{const n=ac.createBufferSource();n.buffer=buf;amp.gain.value=vol;n.connect(amp);b.src=n;n.onended=()=>release(b);arm(buf.duration*1000+100);duck(true);n.start()}catch(e){release(b)}});return true}
 const speakAll=list=>{list.sort((a,b)=>b.pr-a.pr);if(list[0])say(list[0])};
-window.ZCOM={cfg,line:()=>el&&el.textContent,
+window.ZCOM={cfg,source,status:()=>({pack:"🎙️ المعلق: تسجيلات صوتية",service:"🎙️ المعلق: صوت عصبي من الخادم",device:"🎙️ المعلق: صوت الجهاز (ليس احترافياً)",none:"🎙️ لا يوجد صوت معلق مُعدّ: يظهر النص فقط"})[source()],line:()=>el&&el.textContent,
  set(k,v){cfg[k]=v;save();if(soundOff())stopVoice();if(k==="sub"&&!v&&el)el.hidden=true},
- attach(root){S=null;muted=false;el=document.createElement("div");el.id="zcap";el.hidden=true;el.style.cssText="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(302px + env(safe-area-inset-bottom,0px));width:max-content;max-width:78vw;text-align:center;background:#07101ac9;border-radius:10px;padding:4px 10px;font:700 12px Tahoma,Arial,sans-serif;pointer-events:none;z-index:2;direction:rtl";root.append(el)},
+ attach(root){S=null;warm();muted=false;el=document.createElement("div");el.id="zcap";el.hidden=true;el.style.cssText="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(302px + env(safe-area-inset-bottom,0px));width:max-content;max-width:78vw;text-align:center;background:#07101ac9;border-radius:10px;padding:4px 10px;font:700 12px Tahoma,Arial,sans-serif;pointer-events:none;z-index:2;direction:rtl";root.append(el)},
  detach(){stopVoice();clearTimeout(hideT);el=null;S=null},
  mute(m){muted=m;if(m)stopVoice()},
  /* تُستدعى كل إطار مع أحداث هذا الإطار الجديدة */
@@ -7518,6 +7537,22 @@ function smartMate(g,k,through,wide){const p=g.p[k],hm=!p.bot&&!p.ai,minC=wide?-
 function firstTouch(g,k){const p=g.p[k],b=g.b,o=nearOpp(g,p);
  if(Math.hypot(p.vx||0,p.vy||0)<1){let x=dirOf(p.team),y=0;if(o.o&&o.d<3){x=p.x-o.o.x;y=p.y-o.o.y}const l=Math.hypot(x,y)||1;p.fx=x/l;p.fy=y/l}
  b.x=p.x+p.fx*.55;b.y=p.y+p.fy*.55;b.z=R;b.vx=p.vx||0;b.vy=p.vy||0;b.vz=0;b.sp=0}
+function steer(p,i,ix,iy,m,own,dt,turn){const run=5+2*(i.sl??1),human=!p.bot&&!p.ai;
+ if(turn){const n=Math.hypot(ix,iy),cur=Math.atan2(p.fy,p.fx),a=Math.atan2(iy/n,ix/n),diff=Math.atan2(Math.sin(a-cur),Math.cos(a-cur)),t=(human?20:11)*dt,na=cur+cl(diff,-t,t);p.fx=Math.cos(na);p.fy=Math.sin(na)}
+ let sp=(i.r&1)?run:human?4.8+(run-4.8)*cl((m-.8)/.2,0,1):4.8;if(own)sp*=.9;return sp}
+function pace(p,tx,ty){const vx=p.vx||0,vy=p.vy||0,up=Math.hypot(tx,ty)>Math.hypot(vx,vy);if(p.bot||p.ai)return up?(p.bot?22:18):(p.bot?30:24);return tx*vx+ty*vy<0?70:up?45:55}
+function drive(p,tx,ty,rate,dt){let vx=p.vx||0,vy=p.vy||0;const ex=tx-vx,ey=ty-vy,el=Math.hypot(ex,ey),lim=rate*dt;if(el>lim){vx+=ex/el*lim;vy+=ey/el*lim}else{vx=tx;vy=ty}p.vx=vx;p.vy=vy;p.x=cl(p.x+vx*dt,-HL,HL);p.y=cl(p.y+vy*dt,-HW,HW)}
+/* توقّع محلي للاعب الضيف: يتحرك فوراً ثم يُصحَّح بهدوء من المضيف */
+function predict(v,n,i,dt){const g=v.g,me=v.c.id,k=(n.ctl&&n.ctl[me])||me,p=g.p[k],t=n.p[k];if(!p||!t)return;
+ const ack=n.ack&&n.ack[me];if(ack&&ack!==v.ack){v.ack=ack;const r=cl(Date.now()-ack,30,900);v.rtt=v.rtt?v.rtt*.8+r*.2:r}
+ if(g.over||g.cd>0||g.fk||g.wait>0||g.so||t.out>0||t.tk>0||t.dr>0||(t.a&&"KJFUMNHTOB".includes(t.a))){v.pr=null;return}
+ const now=performance.now();let q=v.pr;if(!q||q.k!==k)q=v.pr={k,x:t.x,y:t.y,vx:t.vx||0,vy:t.vy||0,fx:t.fx,fy:t.fy,h:[],got:v.got};q.bot=0;
+ let ix=+i.x||0,iy=+i.y||0,m=Math.hypot(ix,iy);if(m>1){ix/=m;iy/=m}if(m<.12)ix=iy=m=0;
+ for(let left=dt;left>1e-4;left-=1/60){const h=Math.min(left,1/60),sp=steer(q,i,ix,iy,m,g.own===k,h,m>.15);drive(q,ix*sp,iy*sp,pace(q,ix*sp,iy*sp),h)}
+ if(v.got!==q.got){q.got=v.got;const then=now-(v.rtt||200);let past=q.h[0];for(const h of q.h){if(h.t>then)break;past=h}
+  if(past){const ex=t.x-past.x,ey=t.y-past.y,far=Math.hypot(ex,ey)>3.5,f=far?1:.25;q.x+=ex*f;q.y+=ey*f;for(const h of q.h){h.x+=ex*f;h.y+=ey*f}}}
+ q.h.push({t:now,x:q.x,y:q.y});while(q.h.length&&now-q.h[0].t>1200)q.h.shift();
+ p.x=q.x;p.y=q.y;p.vx=q.vx;p.vy=q.vy;p.fx=q.fx;p.fy=q.fy;if(g.own===k){g.b.x=q.x+n.b.x-t.x;g.b.y=q.y+n.b.y-t.y}}
 function step(g,inputs,dt){const b=g.b;if(g.over)return;if(g.tl<=0){timeUp(g);return}
  inputs=zctl(g,inputs,dt);if(globalThis.ZBOT){const au=[];g.idl=g.idl||{};g.sig=g.sig||{};
    /* لاعب بلا لمس لمدة 3 ثوان: يلعب عنه البوت حتى يلمس من جديد */
@@ -7555,10 +7590,10 @@ function step(g,inputs,dt){const b=g.b;if(g.over)return;if(g.tl<=0){timeUp(g);re
   /* الحماية محدودة المدة حتى لا تصبح حصانة */
   p.sht=p.sh?(p.sht||0)+dt:Math.max(0,(p.sht||0)-dt*.7);
   if(p.sh&&near_.o&&near_.d<3.2){const cur=Math.atan2(p.fy,p.fx),tg=Math.atan2(p.y-near_.o.y,p.x-near_.o.x),diff=Math.atan2(Math.sin(tg-cur),Math.cos(tg-cur)),na=cur+cl(diff,-4.5*dt,4.5*dt);p.fx=Math.cos(na);p.fy=Math.sin(na)}
-  if(m>.15&&!stuck&&!skl&&!(want&&g.own===k&&!p.a)){const n=Math.hypot(ix,iy),cur=Math.atan2(p.fy,p.fx),diff=Math.atan2(Math.sin(Math.atan2(iy/n,ix/n)-cur),Math.cos(Math.atan2(iy/n,ix/n)-cur)),tr_=11,na=cur+cl(diff,-tr_*dt,tr_*dt);p.fx=Math.cos(na);p.fy=Math.sin(na)}
-  let sp=(i.r&1)?5+2*(i.sl??1):4.8;if(g.own===k)sp*=.9;if(p.dr>0)sp=10;if(wind)sp*=.55;if(p.a==="U")sp*=.3;if(p.sh)sp*=.5;
-  let tx=ix*sp,ty=iy*sp,rate=Math.hypot(tx,ty)>Math.hypot(p.vx||0,p.vy||0)?(p.bot?22:18):(p.bot?30:24);
-  if(p.tk>0){tx=p.fx*9.5;ty=p.fy*9.5;rate=999}else if(p.dr>0){tx=p.fx*sp;ty=p.fy*sp;rate=60}
+  if(!p.bot&&!p.ai&&m<.12)ix=iy=m=0;
+   let sp=steer(p,i,ix,iy,m,g.own===k,dt,m>.15&&!stuck&&!skl&&!(want&&g.own===k&&!p.a));if(p.dr>0)sp=10;if(wind)sp*=.55;if(p.a==="U")sp*=.3;if(p.sh)sp*=.5;
+   let tx=ix*sp,ty=iy*sp,rate=pace(p,tx,ty);
+   if(p.tk>0){tx=p.fx*9.5;ty=p.fy*9.5;rate=999}else if(p.dr>0){tx=p.fx*sp;ty=p.fy*sp;rate=60}
   else if(p.a==="K"||p.a==="J"){tx=ty=0;rate=18}else if(p.a==="F"){tx=ty=0;rate=12}
   if(skl){const u=p.at/AD[p.a],fx=p.ox,fy=p.oy,rx=fy*p.sd,ry=-fx*p.sd,ab=p.ab??.3,q=.9+.2*ab,mm=m>.3?ix/Math.hypot(ix,iy):0,my_=m>.3?iy/Math.hypot(ix,iy):0;rate=42;
    const face=(x,y)=>{const n=Math.hypot(x,y);if(n>.1){p.fx=x/n;p.fy=y/n}};
@@ -7568,9 +7603,8 @@ function step(g,inputs,dt){const b=g.b;if(g.over)return;if(g.tl<=0){timeUp(g);re
    else if(p.a==="T"){const ex=p.mx||(fx+rx),ey=p.my||(fy+ry);if(u<.25){tx=ty=0}else{face(ex,ey);tx=p.fx*7*q;ty=p.fy*7*q}}
    else{const ang=Math.atan2(fy,fx)+p.sd*u*Math.PI*2;p.fx=Math.cos(ang);p.fy=Math.sin(ang);const ex=p.mx||fx,ey=p.my||fy;tx=ex*4.6*q;ty=ey*4.6*q}}
   /* تسارع وتباطؤ تدريجيان */
-  let vx=p.vx||0,vy=p.vy||0;const ex=tx-vx,ey=ty-vy,el=Math.hypot(ex,ey),lim=rate*dt;if(el>lim){vx+=ex/el*lim;vy+=ey/el*lim}else{vx=tx;vy=ty}
-  p.vx=vx;p.vy=vy;p.x=cl(p.x+vx*dt,-HL,HL);p.y=cl(p.y+vy*dt,-HW,HW);
-  if(wind&&p.at>=KC[p.a])strike(g,k);
+  drive(p,tx,ty,rate,dt);
+   if(wind&&p.at>=KC[p.a])strike(g,k);
 if(p.tk>0){const ball=near(g,p,1.3),safe=g.safe>0&&g.own===g.safeK;let ck=null,cd=PR*2+.3;
    for(const j in g.p){const q=g.p[j];if(j===k||q.team===p.team||isGK(q)||q.out>0||q.a==="F")continue;const e=Math.hypot(q.x-p.x,q.y-p.y);if(e<cd){cd=e;ck=j}}
    const q=ck&&g.p[ck],behind=q&&p.fx*q.fx+p.fy*q.fy>.72,bad=q&&(g.own===ck?behind:(!ball&&Math.hypot(g.b.x-q.x,g.b.y-q.y)>3));
@@ -7763,8 +7797,7 @@ function setInput(v,jx,jy,dt,now){const g=v.g,f=g.fk,i=v.inp;
 function psCtx(v){const g=v.g,me=g&&((g.ctl&&g.ctl[v.c.id])||v.c.id),p=g&&g.p[me];if(!p||!v.bX)return;
   const sp=!!v.sp,o=g.own&&g.p[g.own],att=sp||!!(o?o.team===p.team:g.pass&&g.p[g.pass]&&g.p[g.pass].team===p.team);v.att=att;
   if(att)v.press=v.icpt=0;
-  if(Math.hypot(v.jx,v.jy)>.92)v.inp.r|=1;
-  if((v.press||v.icpt)&&!sp){const b=g.b,dx=b.x+(b.vx||0)*.3-p.x,dy=b.y+(b.vy||0)*.3-p.y,d=Math.hypot(dx,dy)||1;v.inp.x=+(dx/d).toFixed(2);v.inp.y=+(dy/d).toFixed(2);v.inp.r|=1;
+    if((v.press||v.icpt)&&!sp){const b=g.b,dx=b.x+(b.vx||0)*.3-p.x,dy=b.y+(b.vy||0)*.3-p.y,d=Math.hypot(dx,dy)||1;v.inp.x=+(dx/d).toFixed(2);v.inp.y=+(dy/d).toFixed(2);v.inp.r|=1;
     if(v.icpt&&d<1.4&&performance.now()-(v.tkAt||0)>1100){v.tkAt=performance.now();v.inp.tn++}}
   const cr=att&&!sp&&crossNow(v),ui=att+"|"+cr;if(v.attUI===ui)return;v.attUI=ui;
   const set=(e,t,off)=>{e.lastChild.textContent=t;e.classList.toggle("off",!!off)};
@@ -7808,7 +7841,8 @@ function setPanel(v){const p=v.set;p.textContent="";const lab=t=>p.append(el_("l
  if(window.ZAUD)for(const [k,t] of[["master","🔊 مستوى الصوت العام"],["crowd","👥 صوت الجمهور"],["fx","⚽ المؤثرات (الركلات والصافرة)"]]){lab(t);const i=document.createElement("input");i.type="range";i.min=0;i.max=100;i.value=ZAUD.vol[k];i.dataset.s=k;i.oninput=()=>ZAUD.set(k,+i.value);p.append(i)}
  if(window.ZCOM){sel("🎙️ المعلق (جهازك فقط)","com",[["1","يعمل"],["0","متوقف"]],ZCOM.cfg.on?"1":"0",x=>ZCOM.set("on",x==="1"));
   lab("🎙️ صوت المعلق");const r=document.createElement("input");r.type="range";r.min=0;r.max=100;r.value=ZCOM.cfg.vol;r.dataset.s="comvol";r.oninput=()=>ZCOM.set("vol",+r.value);p.append(r);
-  sel("💬 نص التعليق على الشاشة","comsub",[["1","ظاهر"],["0","مخفي"]],ZCOM.cfg.sub?"1":"0",x=>ZCOM.set("sub",x==="1"))}
+  sel("💬 نص التعليق على الشاشة","comsub",[["1","ظاهر"],["0","مخفي"]],ZCOM.cfg.sub?"1":"0",x=>ZCOM.set("sub",x==="1"));
+  lab(ZCOM.status());if(ZCOM.source()==="none"||ZCOM.source()==="device")sel("صوت الجهاز الاحتياطي (جودة أقل)","comdev",[["0","متوقف"],["1","يعمل"]],ZCOM.cfg.dev?"1":"0",x=>ZCOM.set("dev",x==="1"))}
  sel("👥 الجمهور (جهازك فقط)","crowd",[["full","كامل"],["low","خفيف"],["off","معطّل"]],PF.crowd||"full",x=>{PF.crowd=x;savePF()});
   sel("✨ جودة الرسوميات (جهازك فقط)","q",[["auto","تلقائية"],["high","عالية"],["low","خفيفة"]],PF.q,x=>{PF.q=x;savePF()});
  if(v.host){const g=()=>v.g;sel("🌗 التوقيت (للجميع)","n",[["0","نهار"],["1","ليل بالكشافات"]],String(g().env.n),x=>{g().env={n:+x,f:g().env.f}});
@@ -7839,10 +7873,11 @@ function open(c){const el=document.createElement("div");el.id="zp";el.innerHTML=
   v.bX=btn("✕ تمرير",68,26,()=>{if(v.att){v.th=0;doPassBtn(v)}else v.press=1},()=>{v.press=0});ps(v.bX,"✕","px","تمرير");
   v.bT=btn("△ بينية",68,170,()=>{v.th=1;doPassBtn(v)});ps(v.bT,"△","pt","بينية");
   v.bS=btn("□ تسديد",130,98,()=>startShot(v),()=>endShot(v),()=>{v.charge=null});ps(v.bS,"□","ps4","تسديد");
-  const j=q("#zj"),kn=j.firstChild;let jid=null;
- const mv=e=>{if(e.pointerId!==jid)return;const r=j.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/52,y=(e.clientY-r.top-r.height/2)/52;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}v.jx=x;v.jy=-y;kn.style.transform=`translate(${x*42}px,${y*42}px)`};
+  const j=q("#zj"),kn=j.firstChild;let jid=null,jr=null;kn.style.willChange="transform";
+ const mv=e=>{if(e.pointerId!==jid)return;const r=jr;let x=(e.clientX-r.left-r.width/2)/52,y=(e.clientY-r.top-r.height/2)/52;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}v.jx=x;v.jy=-y;kn.style.transform=`translate(${x*42}px,${y*42}px)`};
  const end=e=>{if(e.pointerId!==jid)return;jid=null;v.jx=v.jy=0;kn.style.transform=""};
- j.onpointerdown=e=>{if(v.edit)return;jid=e.pointerId;G(()=>j.setPointerCapture(jid));crowdOn();mv(e)};j.onpointermove=mv;j.onpointerup=j.onpointercancel=j.onlostpointercapture=end;
+ j.onpointerdown=e=>{if(v.edit)return;e.preventDefault();jid=e.pointerId;jr=j.getBoundingClientRect();G(()=>j.setPointerCapture(jid));mv(e);crowdOn()};j.onpointermove=mv;j.onpointerup=j.onpointercancel=j.onlostpointercapture=end;
+ const drop=()=>{if(!el.isConnected)return removeEventListener("blur",drop);jid=null;v.jx=v.jy=0;kn.style.transform=""};addEventListener("blur",drop);
  
   /* ===== تعديل حجم وشفافية ومواقع الأزرار ===== */
   {let L={};try{L=JSON.parse(localStorage.getItem("zfb_lay3"))||{}}catch(_){}
@@ -7882,12 +7917,12 @@ function frame(now){const v=V;if(!v)return;const dt=Math.min(.1,(now-v.last)/100
   const sides=new Set(Object.values(g.p).filter(p=>!p.ai).map(p=>p.team));if(sides.size<2&&!g.over){g.ff=[...sides][0]||"";g.left=g.tl;finish(g)}
   if(!v.ready)v.acc=0;else v.acc+=dt;while(v.acc>=1/60){step(g,all,1/60);v.acc-=1/60}
   if(g.over&&v.ready){rematch(v,all);g=v.g}
-  if(v.ready&&now-v.tx>90){v.tx=now;wr("s",JSON.stringify(g,(k,x)=>k==="seen"||k==="br"||k==="px"||k==="py"||k==="gd"?undefined:typeof x==="number"?Math.round(x*100)/100:x))}}
- else{const key=JSON.stringify(i);if((key!==v.sent&&now-v.tx>70)||now-v.tx>800){v.tx=now;v.sent=key;wr("in/"+me,Object.assign({t:Date.now()},i))}
+  if(v.ready&&now-v.tx>90){g.ack={};for(const k in v.others)g.ack[k]=v.others[k].d.t;v.tx=now;wr("s",JSON.stringify(g,(k,x)=>k==="seen"||k==="br"||k==="px"||k==="py"||k==="gd"?undefined:typeof x==="number"?Math.round(x*100)/100:x))}}
+ else{const key=JSON.stringify(i);if((key!==v.sent&&now-v.tx>33)||now-v.tx>250){v.tx=now;v.sent=key;wr("in/"+me,Object.assign({t:Date.now()},i))}
   const n=v.snap,g=v.g;if(!(g.over||(n&&n.over))&&Date.now()-(v.got||v.start)>15000){v.c.leave();return}
   if(n){if(!n.p[me]){v.c.leave();return}
    if(n.gid!==g.gid)v.g=JSON.parse(JSON.stringify(n));
-   else{for(const k in g.p)if(!n.p[k])delete g.p[k];for(const k of["cd","ff","sc","tl","own","wait","over","rv","st","log","ev","evn","left","nm","cel","gn","env","intro","lg","so","et","ko","fk","dec","rules","lv","kl","sx","nt","shot","lt","big","tac","poss"])g[k]=n[k];const e=Math.min(1,dt*14);for(const k of["x","y","z"])g.b[k]+=(n.b[k]-g.b[k])*e;g.b.vx=n.b.vx;g.b.vy=n.b.vy;if(n.ref){const q=g.ref||(g.ref=Object.assign({},n.ref)),t=n.ref;q.x+=(t.x-q.x)*e;q.y+=(t.y-q.y)*e;for(const f of["fx","fy","vx","vy","a","an","at"])q[f]=t[f];const ds=t.st-q.st;q.st=Math.abs(ds)>2?t.st:q.st+ds*e}for(const k in n.p){const q=g.p[k]||(g.p[k]=Object.assign({},n.p[k])),t=n.p[k];q.x+=(t.x-q.x)*e;q.y+=(t.y-q.y)*e;for(const f of["fx","fy","tk","off","gk","ai","team","vx","vy","a","an","at","out","yc","bot","sd","sh","as","ab"])q[f]=t[f];const ds=(t.st||0)-(q.st||0);q.st=Math.abs(ds)>2?t.st||0:(q.st||0)+ds*e}}}}
+   else{for(const k in g.p)if(!n.p[k])delete g.p[k];for(const k of["cd","ff","sc","tl","own","wait","over","rv","st","log","ev","evn","left","nm","cel","gn","env","intro","lg","so","et","ko","fk","dec","rules","lv","kl","sx","nt","shot","lt","big","tac","poss","ctl"])g[k]=n[k];const e=Math.min(1,dt*14);for(const k of["x","y","z"])g.b[k]+=(n.b[k]-g.b[k])*e;g.b.vx=n.b.vx;g.b.vy=n.b.vy;if(n.ref){const q=g.ref||(g.ref=Object.assign({},n.ref)),t=n.ref;q.x+=(t.x-q.x)*e;q.y+=(t.y-q.y)*e;for(const f of["fx","fy","vx","vy","a","an","at"])q[f]=t[f];const ds=t.st-q.st;q.st=Math.abs(ds)>2?t.st:q.st+ds*e}for(const k in n.p){const q=g.p[k]||(g.p[k]=Object.assign({},n.p[k])),t=n.p[k];q.x+=(t.x-q.x)*e;q.y+=(t.y-q.y)*e;for(const f of["fx","fy","tk","off","gk","ai","team","vx","vy","a","an","at","out","yc","bot","sd","sh","as","ab"])q[f]=t[f];const ds=(t.st||0)-(q.st||0);q.st=Math.abs(ds)>2?t.st||0:(q.st||0)+ds*e}predict(v,n,i,dt);}}}
  events(v,now);scoreboard(v);setPanelSP(v);panel(v);show(v,dt,now);v.raf=requestAnimationFrame(frame)}
 
 /* تسجيل محلي قصير + إعادة عرض على نسخة منفصلة: الحالة الحقيقية لا تُمس */
