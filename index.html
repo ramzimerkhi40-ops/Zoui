@@ -7151,16 +7151,21 @@ if(typeof module!=="undefined"){module.exports={T,PR,fresh,onEvent,onTick,line};
 const cfg={on:true,vol:90,sub:true};try{Object.assign(cfg,JSON.parse(localStorage.getItem("zfb_com"))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem("zfb_com",JSON.stringify(cfg))}catch(e){}};
 /* ⚙️ ضع هنا رابط خادم الصوت (commentator-worker.js)، أو مجلد تسجيلات فيه manifest.json: {"نص الجملة":"ملف.mp3"} */
-const SERVICE=window.ZCOM_TTS_URL||""/* ← رابط الخادم بين علامتي التنصيص */,PACK=window.ZCOM_PACK_URL||"";
+const SERVICE=window.ZCOM_TTS_URL||""/* ← رابط الخادم بين علامتي التنصيص */,PACK=window.ZCOM_PACK_URL||"voice/";
 const TTS=window.speechSynthesis;let voice=null,ac=null,amp=null,busy=null,S=null,lastNow=0,el=null,hideT=0,muted=false,fails=0,offUntil=0,pack=null,warmed=false;
 const clips=new Map(),pick=()=>{try{voice=TTS.getVoices().find(v=>/^ar/i.test(v.lang))||null}catch(e){}};
 if(TTS){pick();try{TTS.addEventListener("voiceschanged",pick)}catch(e){}}
-if(PACK)fetch(PACK+"manifest.json").then(r=>r.ok?r.json():null).then(j=>pack=j).catch(()=>{});
+/* 🎤 تسجيلاتك: ملفات goal1 و save1 ... في مجلد voice بجانب index.html (m4a أو mp3 أو wav). النص هو ما يظهر على الشاشة */
+const REC={start:["تنطلق المباراة من ملعب زوي!"],goal:["جووول! هدف رائع!","هدف! يا سلام!","الكرة في الشباك! هدف!"],own:["هدف عكسي!"],shot:["تسديدة قوية!","يسدد!"],near:["هجمة خطيرة!","فرصة ذهبية!"],save:["تصدٍّ رائع!","الحارس ينقذ الموقف!"],miss:["ضاعت الفرصة!","يا خسارة!"],post:["القائم ينقذ المرمى!"],pen:["ركلة جزاء!"],foul:["الحكم يوقف اللعب"],card:["البطاقة في يد الحكم"],end:["صافرة النهاية!"]};
+const ALIAS={goalA:"goal",soIn:"goal",power:"shot",cross:"near",oneone:"near",soOut:"miss",bar:"post",penRun:"pen",fk:"foul",offside:"foul",yellow:"card",red:"card",win:"end",draw:"end",forfeit:"end"};
+const have={},turn={};let asked=false;
+async function preload(){if(asked||!PACK)return;asked=true;wake();await Promise.all(Object.keys(REC).flatMap(k=>REC[k].map(async(text,i)=>{for(const x of["m4a","mp3","wav"]){try{const r=await fetch(PACK+k+(i+1)+"."+x);if(!r.ok)continue;const buf=await ac.decodeAudioData(await r.arrayBuffer());(have[k]||(have[k]=[])).push({buf,text});break}catch(e){}}})))}
+const pickRec=c=>{const k=ALIAS[c]||c,l=have[k];return l?l[(turn[k]=(turn[k]||0)+1)%l.length]:null};
 /* الهاتف لا يشغّل الصوت قبل أول لمسة */
 const wake=()=>{try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();amp=ac.createGain();amp.connect(ac.destination)}if(ac.state!=="running")ac.resume()}catch(e){}};
 addEventListener("pointerdown",wake,{capture:true,passive:true});
 const soundOff=()=>muted||!cfg.on||cfg.vol<=0||(typeof opt!=="undefined"&&!opt.sound)||(window.ZAUD&&ZAUD.vol.master<=0);
-const source=()=>pack?"pack":SERVICE&&performance.now()>offUntil?"service":cfg.dev&&TTS&&voice?"device":"none";
+const source=()=>Object.keys(have).length?"pack":SERVICE&&performance.now()>offUntil?"service":cfg.dev&&TTS&&voice?"device":"none";
 const duck=on=>{try{window.ZAUD&&ZAUD.duck&&ZAUD.duck(on?.45:1)}catch(e){}};
 function load(m){let c=clips.get(m.text);if(c)return c;const file=pack&&pack[m.text],url=file?PACK+file:null;if(!url&&!(SERVICE&&performance.now()>offUntil))return Promise.resolve(null);
  const stopAt=new AbortController(),to=setTimeout(()=>stopAt.abort(),4000);
@@ -7175,15 +7180,15 @@ function stopVoice(){const b=busy;if(!b)return;try{b.src&&b.src.stop();b.dev&&TT
 function caption(text){if(!el)return;if(!cfg.sub){el.hidden=true;return}el.textContent="🎙️ "+text;el.hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>{if(el)el.hidden=true},3200)}
 /* لا طابور: الجملة إما تُقال الآن أو تُترك؛ والصوت المتأخر يُهمل */
 function say(m){const now=performance.now();if(busy&&now<busy.until&&m.pr<=busy.pr&&!(m.pr>=5&&busy.cat!==m.cat))return false;
- caption(m.text);stopVoice();if(soundOff())return true;const src=source();if(src==="none")return true;
+ const rec=pickRec(m.cat);if(rec)m=Object.assign({},m,{text:rec.text});caption(m.text);stopVoice();if(soundOff())return true;const src=source();if(src==="pack"&&!rec)return true;if(src==="none")return true;
  const b=busy={pr:m.pr,cat:m.cat,until:now+2600},vol=Math.min(1,cfg.vol/100*((window.ZAUD?ZAUD.vol.master:100)/100)),arm=ms=>{clearTimeout(b.to);b.until=performance.now()+ms;b.to=setTimeout(()=>release(b),ms)};arm(2600);
  if(src==="device"){try{const u=new SpeechSynthesisUtterance(m.text);u.lang=voice.lang;u.voice=voice;u.volume=vol;u.rate=m.pr>=4?1.15:1.05;u.pitch=m.pr>=5?1.2:1;b.dev=1;u.onend=u.onerror=()=>release(b);arm(Math.min(6000,700+m.text.length*85));duck(true);TTS.speak(u)}catch(e){release(b)}return true}
- load(m).then(buf=>{if(busy!==b)return;if(!buf||performance.now()-now>(m.pr>=5?2500:1200)||soundOff())return release(b);
+ (rec?Promise.resolve(rec.buf):load(m)).then(buf=>{if(busy!==b)return;if(!buf||performance.now()-now>(m.pr>=5?2500:1200)||soundOff())return release(b);
   try{const n=ac.createBufferSource();n.buffer=buf;amp.gain.value=vol;n.connect(amp);b.src=n;n.onended=()=>release(b);arm(buf.duration*1000+100);duck(true);n.start()}catch(e){release(b)}});return true}
 const speakAll=list=>{list.sort((a,b)=>b.pr-a.pr);if(list[0])say(list[0])};
 window.ZCOM={cfg,source,status:()=>({pack:"🎙️ المعلق: تسجيلات صوتية",service:"🎙️ المعلق: صوت عصبي من الخادم",device:"🎙️ المعلق: صوت الجهاز (ليس احترافياً)",none:"🎙️ لا يوجد صوت معلق مُعدّ: يظهر النص فقط"})[source()],line:()=>el&&el.textContent,
  set(k,v){cfg[k]=v;save();if(soundOff())stopVoice();if(k==="sub"&&!v&&el)el.hidden=true},
- attach(root){S=null;warm();muted=false;el=document.createElement("div");el.id="zcap";el.hidden=true;el.style.cssText="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(302px + env(safe-area-inset-bottom,0px));width:max-content;max-width:78vw;text-align:center;background:#07101ac9;border-radius:10px;padding:4px 10px;font:700 12px Tahoma,Arial,sans-serif;pointer-events:none;z-index:2;direction:rtl";root.append(el)},
+ attach(root){S=null;preload().then(warm);muted=false;el=document.createElement("div");el.id="zcap";el.hidden=true;el.style.cssText="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(302px + env(safe-area-inset-bottom,0px));width:max-content;max-width:78vw;text-align:center;background:#07101ac9;border-radius:10px;padding:4px 10px;font:700 12px Tahoma,Arial,sans-serif;pointer-events:none;z-index:2;direction:rtl";root.append(el)},
  detach(){stopVoice();clearTimeout(hideT);el=null;S=null},
  mute(m){muted=m;if(m)stopVoice()},
  /* تُستدعى كل إطار مع أحداث هذا الإطار الجديدة */
