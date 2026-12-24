@@ -6932,7 +6932,7 @@ function updDeco(g,me,night,out){if(!decoG){const sh=ctex(64,64,c=>{const gr=c.c
  for(const [k,D] of decos)if(!all.includes(k)){scene.remove(D.gr);decos.delete(k)}}
 /* ---------- الكاميرا ---------- */
 const C={pos:null,tgt:null,zoom:1,cine:null};
-function camGoal(v,view,now,aspect){if(view.rep)return view.rep;const g=v.g,b=g.b,me=g.p[((v.g&&v.g.ctl&&v.g.ctl[v.c.id])||v.c.id)]||{x:0,y:0},s=view.s,mode=view.mode;
+function camGoal(v,view,now,aspect){if(view.rep)return view.rep;let g=v.g,b=g.b,me=g.p[((v.g&&v.g.ctl&&v.g.ctl[v.c.id])||v.c.id)]||{x:0,y:0},s=view.s,mode=view.mode;
  const danger=view.danger&&now<view.danger.until?view.danger:null;
  /* لقطة احتفالية: دوران قصير حول الهدّاف ثم العودة */
  const c=view.cine;if(c&&now<c.until&&g.cel&&g.p[g.cel.k]){const h=g.p[g.cel.k],u=(now-c.from)/(c.until-c.from),a=c.a0+u*2.1,rad=8.5-u*3;
