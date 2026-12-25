@@ -7021,7 +7021,7 @@ const C={pos:null,tgt:null,zoom:1,cine:null};
 function camGoal(v,view,now,aspect){if(view.rep)return view.rep;let g=v.g,b=g.b,me=g.p[((v.g&&v.g.ctl&&v.g.ctl[v.c.id])||v.c.id)]||{x:0,y:0},s=view.s,mode=view.mode;
  const danger=view.danger&&now<view.danger.until?view.danger:null;
  /* لقطة احتفالية: دوران قصير حول الهدّاف ثم العودة */
- const c=view.cine;if(c&&now<c.until&&g.cel&&g.p[g.cel.k]){const h=g.p[g.cel.k],u=(now-c.from)/(c.until-c.from),a=c.a0+u*2.1,rad=8.5-u*3;
+ const c=view.cine;if(c&&now<c.until&&g.cel&&g.p[g.cel.k]){const h=g.p[g.cel.k],u=(now-c.from)/(c.until-c.from),a=c.a0+u*3.0,rad=8.5-u*3.4;
   const px=cl(h.x+Math.cos(a)*rad,-HL-3,HL+3),pz=cl(-h.y+Math.sin(a)*rad,-HW-3,HW+3);return{pos:[px,2.3+1.4*(1-u),pz],tgt:[h.x,1.25,-h.y],rate:u<.18?5:9,f:1.15,cine:true}}
  /* كاميرا الركلة الثابتة: خلف الكرة باتجاه المرمى */
  const S=view.sp;if(S){const dx=S.d*HL-S.x,dy=-S.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,back=S.pen?8:8.5;return{pos:[S.x-ux*back,3.4,-(S.y-uy*back)],tgt:[S.x+ux*9,.6,-(S.y+uy*9)],rate:4,f:1}}
@@ -7320,15 +7320,33 @@ function trip(p,o){const hard=Math.hypot(o.vx||0,o.vy||0)>5.5||p.fx*o.fx+p.fy*o.
 /* سرعة الجسم الفعلية وطور الخطوات (تتزامن مع كل اللاعبين) */
 function gait(g,dt){for(const k in g.p){const p=g.p[k],dx=p.x-(p.px??p.x),dy=p.y-(p.py??p.y),d=Math.hypot(dx,dy);p.px=p.x;p.py=p.y;if(d>1.5){p.vx=p.vy=0;continue}
  p.vx=dx/dt;p.vy=dy/dt;{const sv_=Math.hypot(p.vx,p.vy);if(sv_>11){p.vx*=11/sv_;p.vy*=11/sv_}}p.st=((p.st||0)+d/cl(1.5+d/dt*.3,1.5,3.8))%100;if(p.a){p.at+=dt*(p.as||1);if(p.at>=(AD[p.a]||1)){p.a="";p.as=1}}}}
-/* الاحتفال: الهداف يركض قليلاً وزملاؤه يلحقون به */
-function party(g,dt){const c=g.cel;if(!c)return;const h=g.p[c.k];if(!h)return;c.tm+=dt;let n=0;const d=dirOf(c.t),side=h.y>=0?1:-1,S=c.s;
- const pose=(p,a)=>{if(p.a!==a)setA(p,a)};
- for(const k in g.p){const p=g.p[k];if(p.team!==c.t||p.ai||p.out>0)continue;let tx=p.x,ty=p.y,sp=0;
-  if(k===c.k){if(S===0||S===1){tx=d*(HL-3);ty=side*(HW-3);sp=7.5}else if(S===4){ty=side*(HW-1.5);sp=6}else if(S===2){tx=d*(HL-14);ty=side*8;sp=5}
-    if(S===1&&c.tm>1.2){pose(p,"I");sp=c.tm<2?5:0}else if(S===3&&c.tm>.5){pose(p,"X");sp=0}else if(S===4&&(c.tm>1.6||Math.abs(p.y-ty)<.5)){pose(p,"A");sp=0}}
-  else{const near=Math.hypot(p.x-h.x,p.y-h.y)<32;if(near){const a=n++*1.25+(d>0?2.2:-.9);tx=h.x+Math.cos(a)*1.5;ty=h.y+Math.sin(a)*1.5;sp=c.tm>.4?7.8:0;if(c.tm>1&&Math.hypot(tx-p.x,ty-p.y)<.8)pose(p,(S+n)%2?"X":"C")}}
-  const dx=tx-p.x,dy=ty-p.y,m=Math.hypot(dx,dy);if(sp&&m>.2){const q=Math.min(m,sp*dt);p.x=cl(p.x+dx/m*q,-HL,HL);p.y=cl(p.y+dy/m*q,-HW,HW);p.fx=dx/m;p.fy=dy/m}
-  else if(k!==c.k){const x=h.x-p.x,y=h.y-p.y,l=Math.hypot(x,y)||1;p.fx=x/l;p.fy=y/l}}}
+/* احتفال جماعي: الهداف في المركز، وأقرب الزملاء يتجمعون حوله دون انتقال فوري أو تداخل */
+function party(g,dt){const c=g.cel;if(!c)return;const h=g.p[c.k];if(!h)return;c.tm+=dt;
+ const d=dirOf(c.t),S=c.s,phase=c.tm;const pose=(p,a)=>{if(p.a!==a)setA(p,a)};
+ const mates=Object.keys(g.p).filter(k=>{const p=g.p[k];return p.team===c.t&&!p.ai&&p.out<=0&&k!==c.k})
+   .sort((a,b)=>Math.hypot(g.p[a].x-h.x,g.p[a].y-h.y)-Math.hypot(g.p[b].x-h.x,g.p[b].y-h.y));
+ const join=new Set(mates.slice(0,5));
+ for(const k in g.p){const p=g.p[k];if(p.out>0)continue;
+  if(p.team!==c.t){if(!p.ai&&phase<3.8){p.vx=p.vy=0;pose(p,"L")}continue}
+  if(p.ai)continue;let tx=p.x,ty=p.y,sp=0;
+  if(k===c.k){/* لا نغيّر حركة الهداف المخصصة؛ نسمح له بخطوة احتفالية قصيرة فقط */
+   if(phase<.65&&(S===0||S===1)){tx=cl(h.x+d*1.1,-HL+2,HL-2);ty=cl(h.y+Math.sign(h.y||1)*.35,-HW+2,HW-2);sp=2.2}
+   if(phase>1.8&&S===1){pose(p,"I");sp=0}else if(phase>1.4&&S===3){pose(p,"X");sp=0}else if(phase>2.1&&S===4){pose(p,"A");sp=0}
+  }else if(join.has(k)){
+   const i=mates.indexOf(k),angle=(i/Math.max(1,Math.min(5,mates.length)))*Math.PI*2+(d>0?2.2:-.9),radius=1.65;
+   tx=h.x+Math.cos(angle)*radius;ty=h.y+Math.sin(angle)*radius;
+   const dist=Math.hypot(tx-p.x,ty-p.y);sp=phase<.25?0:Math.min(6.4,dist*2.8);
+   if(phase>1.05&&dist<1.25)pose(p,(i+S)%3===0?"I":(i+S)%3===1?"X":"C");
+  }else{
+   /* بقية الفريق يقتربون بهدوء ولا يندفعون جميعاً إلى نقطة واحدة */
+   if(phase<1.5){tx=h.x+(p.x-h.x)*.55;ty=h.y+(p.y-h.y)*.55;sp=3.2}
+   else {pose(p,"C");sp=0}
+  }
+  const dx=tx-p.x,dy=ty-p.y,m=Math.hypot(dx,dy);
+  if(sp&&m>.18){const q=Math.min(m,sp*dt);p.x=cl(p.x+dx/m*q,-HL+1,HL-1);p.y=cl(p.y+dy/m*q,-HW+1,HW-1);p.fx=dx/m;p.fy=dy/m}
+  else if(k!==c.k){const x=h.x-p.x,y=h.y-p.y,l=Math.hypot(x,y)||1;p.fx=x/l;p.fy=y/l}
+ }
+}
 /* تفكير الحارس الآلي: يتمركز بين الكرة ومرماه، يتوقع التسديدة، يلتقط الكرة السائبة ثم يوزعها */
 const gkp=(g,p)=>{if(!p.ai)return KP;const B=(g.kl&&globalThis.ZBOT&&ZBOT.GK[g.kl[p.team]])||KP,q=(g.gkr&&g.gkr[p.team])||1;return{err:B.err/(q*q),fum:B.fum/(q*q*q),sp:B.sp*q,dive:B.dive*q,react:B.react/q,reach:B.reach*(1+(q-1)*.5),catchMax:B.catchMax*q,humanReach:B.humanReach}};
 function aiKeeper(g,k,dt){const p=g.p[k],b=g.b,d=dirOf(p.team),gx=-d*HL,Kp=gkp(g,p);let tx,ty,sp=Kp.sp;
@@ -7832,7 +7850,7 @@ function events(v,now){const g=v.g;if(v.gid!==g.gid){v.gid=g.gid;v.seq=v.host?0:
  const heard=[];for(const [n,type,x,y] of g.ev){if(n<=v.seq)continue;v.seq=n;heard.push([n,type,x,y]);snd(type,{sp:Math.hypot(g.b.vx||0,g.b.vy||0)});
   if(type==="d"){v.danger={side:x,until:now+1300};v.clapUntil=now+1500}
   if(type==="p"||type==="m"||type==="s")v.clapUntil=now+2200;
-  if(type==="g"){const l=g.log[g.log.length-1];v.banT=now+2600;v.cheer=now+4200;v.cheerT=l?l.team:"ab";v.danger=null;v.cine={from:now+350,until:now+3500,a0:Math.random()*6.28};v.ban.style.setProperty("--tc",l&&l.team==="b"?"#1f57cf":"#c9201a");v.net={side:Math.sign(x)||1,y:cl(y,-GW+.4,GW-.4),z:cl(g.b.z,.3,GH-.3),t:now};v.ban.className="ban gb";v.ban.textContent="⚽ هدف!";if(l)v.ban.append(el_("small","",l.n+(l.og?" (هدف عكسي)":"")+(l.as?" · صناعة "+l.as:"")));
+  if(type==="g"){const l=g.log[g.log.length-1];v.banT=now+2600;v.cheer=now+4200;v.cheerT=l?l.team:"ab";v.danger=null;v.cine={from:now+350,until:now+5350,a0:Math.random()*6.28};v.ban.style.setProperty("--tc",l&&l.team==="b"?"#1f57cf":"#c9201a");v.net={side:Math.sign(x)||1,y:cl(y,-GW+.4,GW-.4),z:cl(g.b.z,.3,GH-.3),t:now};v.ban.className="ban gb";v.ban.textContent="⚽ هدف!";if(l)v.ban.append(el_("small","",l.n+(l.og?" (هدف عكسي)":"")+(l.as?" · صناعة "+l.as:"")));
    const cols=l&&l.team==="b"?["#4d8dff","#fff","#ffe14d"]:["#ff5149","#fff","#ffe14d"];for(let i=0;i<90;i++)v.fx.push({x:Math.random(),y:-Math.random()*.5,vx:(Math.random()-.5)*.12,vy:.18+Math.random()*.3,c:cols[i%3],r:Math.random()*6})}
   if(type==="s"){v.cheer=now+1200;v.cheerT=x<0?"a":"b"}}
  window.ZCOM&&(v.host||v.got)&&ZCOM.frame(g,heard,now);
